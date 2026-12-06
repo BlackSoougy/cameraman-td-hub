@@ -4191,7 +4191,9 @@ function Hub.ActionReady(_0x5f8b7d, _IIIIIl1l111ll, _0x0c14417, _llll1l1IllI11)
 			return _mwtrnrylorj == 0
 		end
 	end
-	local _0x587f06c = Hub.GameClock() - _0x637e262 >= (tonumber(_0x5f8b7d.Time) or 0)
+	-- PlaybackShift растёт, когда игрок скипнул волну вручную: макро-часы
+	-- подтягиваются вперёд, иначе действия пропущенной волны ждут впустую
+	local _0x587f06c = Hub.GameClock() - _0x637e262 + (Hub.PlaybackShift or 0) >= (tonumber(_0x5f8b7d.Time) or 0)
 	if _0x0c14417 == "Time" then
 		return _0x587f06c
 	end
@@ -4205,6 +4207,49 @@ function Hub.ActionReady(_0x5f8b7d, _IIIIIl1l111ll, _0x0c14417, _llll1l1IllI11)
 		return Hub.GameClock() - Hub.WaveStartedGame >= math.max(0, _0x5f8b7d.WaveTime)
 	end
 	return _0x587f06c
+end
+-- Голосование за скип активно: в Stats/WaveSkipGui/Title видно "X/Y".
+-- Нужен, чтобы отличить ручной скип от обычного конца волны.
+function Hub.SkipVoteActive()
+	local _0x4f1c = Hub.GUI("Stats/WaveSkipGui/Title")
+	if not _0x4f1c then
+		return false
+	end
+	local _0x9b2e, _0x31aa = _0x4f1c.Text:match("(%d+)%s*/%s*(%d+)")
+	_0x31aa = tonumber(_0x31aa)
+	return _0x31aa ~= nil and _0x31aa > 0 and (tonumber(_0x9b2e) or 0) > 0
+end
+-- Игрок скипнул волну сам (или авто-скип хаба): волна кончилась раньше, чем
+-- её ждал макрос. Подтягиваем макро-часы к записанному времени новой волны,
+-- чтобы действия пропущенной не отстреливались пачкой с опозданием.
+function Hub.ShiftPlayback(_0x2d70)
+	local _0x7b1f = Hub.LoadedProfile
+	if not _0x7b1f or type(_0x7b1f.Actions) ~= "table" then
+		return false
+	end
+	local _0x1c55
+	for _, _0x6e2a in ipairs(_0x7b1f.Actions) do
+		if (tonumber(_0x6e2a.Wave) or 0) >= _0x2d70 then
+			local _0x3f7d = tonumber(_0x6e2a.Time) or 0
+			if _0x1c55 == nil or _0x3f7d < _0x1c55 then
+				_0x1c55 = _0x3f7d
+			end
+		end
+	end
+	if _0x1c55 == nil then
+		return false
+	end
+	local _0x8a44 = Hub.GameClock() - (Hub.PlaybackOrigin or Hub.GameClock()) + (Hub.PlaybackShift or 0)
+	if _0x1c55 <= _0x8a44 + 0.05 then
+		return false
+	end
+	Hub.PlaybackShift = (Hub.PlaybackShift or 0) + (_0x1c55 - _0x8a44)
+	Hub.LastManualSkip = { Wave = _0x2d70, Gained = _0x1c55 - _0x8a44, At = os.time() }
+	Hub.SetStatus(
+		"Macro",
+		string.format("Manual skip on wave %d: macro fast-forwarded %.1fs", _0x2d70, _0x1c55 - _0x8a44)
+	)
+	return true
 end
 function Hub.SetToggle(IIl11lIll, lI1Il1I11lll)
 	local _ygvgdueb = Hub.Widgets[IIl11lIll]
@@ -4265,6 +4310,32 @@ function Hub.StartPlayback()
 	end
 	local _0xdca7b = Hub.Serial
 	local l1Ill1IIl111 = Hub.GameClock()
+	Hub.PlaybackOrigin, Hub.PlaybackShift = l1Ill1IIl111, 0
+	Hub.LastManualSkip = nil
+	-- Следим за ручным скипом: если волна сменилась, пока висело голосование
+	-- (или перескочила сразу на несколько), игрок ускорил матч сам. Макро-часы
+	-- подтягиваем, иначе весь остаток макроса едет с опозданием.
+	task.spawn(function()
+		local _0x7f21 = Hub.Wave()
+		local _0x2c93 = false
+		while Hub.Playing and Hub.Serial == _0xdca7b do
+			task.wait(0.15)
+			if not Hub.Playing or Hub.Serial ~= _0xdca7b then
+				break
+			end
+			if Hub.SkipVoteActive() then
+				_0x2c93 = true
+			end
+			local _0x5d8a = Hub.Wave()
+			if _0x5d8a ~= _0x7f21 then
+				if _0x2c93 or _0x5d8a > _0x7f21 + 1 then
+					Hub.ShiftPlayback(_0x5d8a)
+				end
+				_0x2c93 = false
+				_0x7f21 = _0x5d8a
+			end
+		end
+	end)
 	local _11l1I1Ill1I = { TimeOrigin = _weyctefiuob.TimeOrigin }
 	local _0x3053215 = {}
 	local _pjbn_qiqhcu = {}
@@ -4299,7 +4370,12 @@ function Hub.StartPlayback()
 				local _hhjhdcva, _skthzjdv = true, nil
 				if _adtpyiz ~= "Money" then
 					_hhjhdcva, _skthzjdv = Hub.WaitUntil(function()
-						local _zpsumyku = Hub.ActionReady(_imvpelsfdjpao, l1Ill1IIl111, _adtpyiz, _11l1I1Ill1I)
+						local _zpsumyku = Hub.ActionReady(
+							_imvpelsfdjpao,
+							Hub.PlaybackOrigin or l1Ill1IIl111,
+							_adtpyiz,
+							_11l1I1Ill1I
+						)
 						if not _zpsumyku then
 							Hub.SetStatus("Macro", _0xf8d73d6 .. " | waiting for recorded " .. _adtpyiz .. " schedule")
 						end
@@ -10458,15 +10534,23 @@ task.spawn(function()
 					Hub.LastMacroCount = _azigbftzvjf
 				end
 			end)
+			local _0x73e1 = ""
+			if Hub.Playing and Hub.LastManualSkip then
+				_0x73e1 = string.format(
+					" | manual skip w%d +%.0fs",
+					Hub.LastManualSkip.Wave,
+					Hub.LastManualSkip.Gained
+				)
+			end
 			Hub.SetStatus(
 				"MacroActions",
-				I111I11I and "Recorded actions: " .. #I111I11I.Profile.Actions
+				(I111I11I and "Recorded actions: " .. #I111I11I.Profile.Actions
 					or Hub.Playing and string.format("Playback: %d/%d", Hub.PlaybackIndex or 0, Hub.PlaybackTotal or 0)
 					or string.format(
 						"Selected macro: %s | %d actions",
 						Settings.Profile ~= "" and Settings.Profile or "(none)",
 						Hub.LoadedProfile and #Hub.LoadedProfile.Actions or 0
-					)
+					)) .. _0x73e1
 			)
 			if
 				Settings.AutoDifficulty
