@@ -921,7 +921,9 @@ local function updateCalc()
 	yg = yg + ygems
 	tg = tg + tgems
 
-	local dv, dg = yv - tv, yg - tg
+	-- Diff = сколько получаешь минус сколько отдаёшь, то есть твой итог.
+	-- Отдал 12, получил 0 -> -12, ты в минусе.
+	local dv, dg = tv - yv, tg - yg
 
 	Calc.labels.you.Text = string.format(
 		'You: <font color="#8ef58e">V %s</font> <font color="#8ec5ff">G %s</font> <font color="#8a8a96">%d/%d</font>',
@@ -940,9 +942,9 @@ local function updateCalc()
 	-- Diff = ты минус он. Плюс — отдаёшь больше, чем получаешь (плохо, красный),
 	-- минус — забираешь больше (хорошо, зелёный). Раньше было наоборот.
 	local diffColor = function(n)
-		if n > 0 then
+		if n < 0 then
 			return "#ff7b7b"
-		elseif n < 0 then
+		elseif n > 0 then
 			return "#8ef58e"
 		end
 		return "#c8c8d0"
@@ -954,10 +956,10 @@ local function updateCalc()
 		diffColor(dg),
 		sgn(dg)
 	)
-	if dv > 0 then
+	if dv < 0 then
 		Calc.labels.state.Text = "you are overpaying"
 		Calc.labels.state.TextColor3 = Color3.fromRGB(255, 123, 123)
-	elseif dv < 0 then
+	elseif dv > 0 then
 		Calc.labels.state.Text = "you are winning"
 		Calc.labels.state.TextColor3 = Color3.fromRGB(140, 245, 140)
 	else
