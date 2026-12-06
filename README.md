@@ -106,6 +106,44 @@ implies it — divide an item's Value by its Gem Value — but that ratio swings
 1.13 (Overcharged Titan Speakerman) to 3.75 (Turkey Crate), so it is a spread,
 not a rate. That is exactly why the hub does not bake it in.
 
+## Trade hunter
+
+The hunter drives the whole exchange instead of waiting to be asked. Turn on
+**Hunt Trades** and it walks the server by itself:
+
+1. picks a player it has not bothered in the last five minutes,
+2. sends `TradeSendRequest:FireServer(name)`,
+3. waits for a **server** trade to exist, not just the local window,
+4. fills your half with your cheapest priced units,
+5. keeps the trade only if the profit clears the Auto Trader threshold —
+   otherwise it declines and moves to the next player.
+
+Controls: **Give Up To (Value)** caps the total Value it may put up,
+**Units Per Offer** caps the count, **Empty Timeout** is how long it tolerates
+the other side putting nothing, **Max Requests** is a hard cap for the session.
+
+Two behaviours worth knowing:
+
+- **Units outside the price list are never offered.** Their value is unknown, so
+  offering one could hand over something valuable for nothing.
+- **The local window is not the trade.** `TradeSendRequest` opens the window
+  immediately, but the server only creates the trade when the other player
+  accepts. Until `TradeState` arrives, `TradeAddItem` and `TradeSetCurrency`
+  return `false`. The hunter therefore waits on the state stream and gives up
+  after `huntWait` seconds instead of sitting in a phantom window.
+
+### What is verified and what is not
+
+Confirmed live: the request call, the request cap, target selection, the whole
+`OPEN → CONFIRM → countdown` accept path, and the profit maths (including a
+30 000-case monotonicity sweep).
+
+Not confirmed live: actually putting a unit into your own half. The hunter uses
+the same `Activated` handler the game's own inventory card uses, and falls back
+to `TradeAddItem:InvokeServer(uuid)`, but verifying either needs a second player
+who accepts the request — something that cannot be staged alone. Treat the first
+run as a test: watch `Hunter` in the Values tab and check that your side fills.
+
 ### The trade protocol
 
 The button is a single control whose caption changes, so timing matters:

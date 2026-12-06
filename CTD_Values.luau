@@ -68,6 +68,16 @@ local CFG = {
 	minGems = 0,       -- минимальный плюс в гемах
 	strictUnknown = false, -- true = не принимать, если есть юнит вне прайс-листа
 	autoDecline = false, -- true = снимать готовность, если оферта просела
+	-- охота: сам шлёт запросы и собирает свою половину
+	hunt = false,
+	huntGiveMax = 500, -- максимум Value, который готов отдать за трейд
+	huntGiveCount = 1, -- сколько юнитов класть в оффер
+	huntGems = 0, -- сколько гемов класть
+	huntWait = 8, -- ждать, пока сервер реально создаст трейд
+	huntEmptyTimeout = 20, -- терпеть пустую вторую сторону
+	huntBadTimeout = 15, -- терпеть невыгодную вторую сторону
+	huntCooldown = 6, -- пауза между запросами
+	huntMaxRequests = 40, -- потолок запросов за сессию
 }
 
 local function log(msg)
@@ -1200,8 +1210,262 @@ local function evaluate(yourV, theirV, yourG, theirG, cfg)
 	return good, diffV, diffG, pct, why
 end
 
+-- ---------------------------------------------------------------- trade hunter
+-- Сам ищет трейды: шлёт запрос игроку, ждёт, пока сервер реально создаст
+-- трейд, кладёт свою половину оффера и держит плюс по value+gem.
+--
+-- TradeSendRequest:FireServer(name) только открывает окно локально. Сервер
+-- создаёт трейд лишь когда второй игрок согласится, и до этого TradeState
+-- молчит, а TradeAddItem/TradeSetCurrency возвращают false. Поэтому "окно
+-- открылось" != "трейд есть": ждём именно состояние с сервера.
+
+local Hunt = {
+	state = "idle", -- idle | requesting | open | done
+	target = nil,
+	stateAt = 0,
+	reqAt = 0,
+	reqCount = 0,
+	offered = false,
+	emptySince = 0,
+	badSince = 0,
+	lastErr = "",
+	tried = {}, -- name -> os.time(), чтобы не долбить одного и того же
+}
+
+local function playerNames()
+	local list = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= LP then
+			list[#list + 1] = p.Name
+		end
+	end
+	return list
+end
+
+-- следующий, кому ещё не стучались (или стучались давно)
+local function nextTarget()
+	local now = os.time()
+	local best, bestAt = nil, math.huge
+	for _, name in ipairs(playerNames()) do
+		local at = Hunt.tried[name]
+		if not at or (now - at) > 300 then
+			if at == nil then
+				return name
+			end
+			if at < bestAt then
+				best, bestAt = name, at
+			end
+		end
+	end
+	return best
+end
+
+-- карточки моего инвентаря внутри окна трейда, от дешёвых к дорогим
+local function giveCandidates(tm)
+	local list = tm and tm.Parent and tm.Parent:FindFirstChild("InventoryFrame")
+	local sc = list and P(list, "List/ScrollingFrame")
+	local out = {}
+	if not sc then
+		return out
+	end
+	for _, c in ipairs(sc:GetChildren()) do
+		if c:IsA("Frame") and c.Name ~= "TroopFrame" and c:FindFirstChild("TroopsFrame") then
+			local rec = resolveRecord(c)
+			out[#out + 1] = { card = c, v = (rec and rec.v) or 0, known = rec ~= nil }
+		end
+	end
+	table.sort(out, function(a, b)
+		return a.v < b.v
+	end)
+	return out
+end
+
+-- положить карточку в свою половину. Сначала кнопкой (ровно то, что делает
+-- человек), потом ремоутом, если кнопки нет
+local function addToOffer(card)
+	local tf = card:FindFirstChild("TroopsFrame")
+	local btn = tf and tf:FindFirstChild("InteractiveButton")
+	if btn then
+		local okc, conns = pcall(getconnections, btn.Activated)
+		if okc and type(conns) == "table" and #conns > 0 then
+			for _, c in ipairs(conns) do
+				pcall(function()
+					c:Fire()
+				end)
+				task.wait(0.12)
+			end
+			return true, "button"
+		end
+	end
+	local RF = NET and NET:FindFirstChild("RemoteFunction")
+	local f = RF and RF:FindFirstChild("TradeAddItem")
+	if f then
+		local okc, res = pcall(function()
+			return f:InvokeServer(card.Name)
+		end)
+		if okc and res then
+			return true, "remote"
+		end
+		return false, "remote false"
+	end
+	return false, "no path"
+end
+
+local function countItems(sc)
+	local n = 0
+	if not sc then
+		return 0
+	end
+	for _, c in ipairs(sc:GetChildren()) do
+		if c:IsA("Frame") and c.Name ~= "TroopFrame" and c:FindFirstChild("TroopsFrame") then
+			n = n + 1
+		end
+	end
+	return n
+end
+
+-- закрыть окно и перейти к следующему
+local function abandonTrade(tm, why)
+	local acc, dec = tradeButtons(tm)
+	Hunt.lastErr = why
+	if dec then
+		pressButton(dec)
+	end
+	Hunt.state = "done"
+	Hunt.stateAt = os.clock()
+	Hunt.offered = false
+	Hunt.emptySince = 0
+	Hunt.target = nil
+end
+
+local function huntTick()
+	if not CFG.hunt then
+		Hunt.state = "idle"
+		return
+	end
+
+	local tm = tradeMenu()
+	local open = tm ~= nil and isShown(tm)
+	local st = Auto.state
+
+	-- трейд реально есть на сервере?
+	local live = open and st ~= nil and not st.Cancelled
+		and (st.State == "OPEN" or st.State == "CONFIRM" or st.State == "PROCESSING")
+
+	if live then
+		if Hunt.state ~= "open" then
+			Hunt.state = "open"
+			Hunt.stateAt = os.clock()
+			Hunt.offered = false
+			Hunt.emptySince = 0
+			Hunt.badSince = 0
+		end
+		return
+	end
+
+	-- окно открыто, но сервер молчит: запрос не приняли
+	if open and not live then
+		if Hunt.state == "requesting" and (os.clock() - Hunt.stateAt) > CFG.huntWait then
+			abandonTrade(tm, "no server trade")
+			task.wait(CFG.huntCooldown)
+		end
+		return
+	end
+
+	-- окно закрыто: можно стучаться к следующему
+	if Hunt.state == "requesting" then
+		-- запрос не удался, окно уже закрылось
+		Hunt.state = "done"
+		Hunt.target = nil
+	end
+
+	if Hunt.reqCount >= CFG.huntMaxRequests then
+		Hunt.state = "limit"
+		return
+	end
+	if (os.clock() - Hunt.reqAt) < CFG.huntCooldown then
+		return
+	end
+
+	local name = nextTarget()
+	if not name then
+		Hunt.state = "exhausted"
+		return
+	end
+
+	local re = tradeRemote("TradeSendRequest")
+	if not re then
+		Hunt.state = "no remote"
+		return
+	end
+	Hunt.tried[name] = os.time()
+	Hunt.target = name
+	Hunt.state = "requesting"
+	Hunt.stateAt = os.clock()
+	Hunt.reqAt = os.clock()
+	Hunt.reqCount = Hunt.reqCount + 1
+	pcall(function()
+		re:FireServer(name)
+	end)
+end
+
+-- положить свою половину: один раз на трейд
+local function offerOnce(tm, st)
+	if Hunt.offered or not tm then
+		return
+	end
+
+	local me = sideOf(st, LP.Name)
+	local mine = me and me.Items or {}
+	if #mine > 0 then
+		return -- уже что-то стоит, не дублируем
+	end
+
+	local cands = giveCandidates(tm)
+	local budget = CFG.huntGiveMax or 0
+	local count = CFG.huntGiveCount or 1
+	local spent, put = 0, 0
+
+	for _, e in ipairs(cands) do
+		if put >= count then
+			break
+		end
+		-- юнит вне прайс-листа не отдаём: его цена неизвестна, можно продешевить
+		if e.known and (budget <= 0 or (spent + e.v) <= budget) then
+			local ok, how = addToOffer(e.card)
+			if ok then
+				spent = spent + e.v
+				put = put + 1
+			else
+				Hunt.lastErr = "add failed: " .. tostring(how)
+			end
+		end
+	end
+
+	-- если положить ничего не вышло, offered остаётся false и следующий тик
+	-- попробует снова: иначе трейд навсегда останется пустым с моей стороны
+	if put == 0 and (CFG.huntGems or 0) <= 0 then
+		Hunt.lastErr = #cands == 0 and "no units in inventory" or "no priced units to offer"
+		return
+	end
+	Hunt.offered = true
+
+	local gems = CFG.huntGems or 0
+	if gems > 0 then
+		local RF = NET and NET:FindFirstChild("RemoteFunction")
+		local f = RF and RF:FindFirstChild("TradeSetCurrency")
+		if f then
+			pcall(function()
+				f:InvokeServer(math.floor(gems))
+			end)
+		end
+	end
+
+	Hunt.putValue = spent
+end
+
 local function autoTick()
-	if not CFG.auto then
+	if not CFG.auto and not CFG.hunt then
 		Auto.decision = "off"
 		Auto.msg = ""
 		Auto.accepted = false
@@ -1270,6 +1534,11 @@ local function autoTick()
 		return
 	end
 
+	-- охота: один раз кладём свою половину, дальше ждём вторую сторону
+	if CFG.hunt and st.State == "OPEN" then
+		offerOnce(tm, st)
+	end
+
 	-- пустая оферта: жать нечего, сервер всё равно ответит EMPTY_TRADE
 	if yt == 0 and tt == 0 and ygems == 0 and tgems == 0 then
 		Auto.decision = "empty"
@@ -1280,6 +1549,38 @@ local function autoTick()
 	if good and CFG.strictUnknown and (yunk > 0 or tunk > 0) then
 		good = false
 		why = why .. " (unknown units)"
+	end
+
+	-- Таймауты охоты: держать вечно открытый трейд нельзя, он блокирует
+	-- следующие запросы. Пусто на той стороне -> отклоняем. Есть вещи, но
+	-- плюса нет -> тоже отклоняем, но даём больше времени.
+	if CFG.hunt and st.State == "OPEN" then
+		local theirsEmpty = (tt == 0 and tgems == 0)
+		if theirsEmpty then
+			if Hunt.emptySince == 0 then
+				Hunt.emptySince = os.clock()
+			end
+			if (os.clock() - Hunt.emptySince) > CFG.huntEmptyTimeout then
+				Auto.decision = "decline"
+				Auto.msg = "empty " .. tostring(math.floor(CFG.huntEmptyTimeout)) .. "s"
+				abandonTrade(tm, "empty timeout")
+				return
+			end
+		elseif not good then
+			Hunt.emptySince = 0
+			if Hunt.badSince == 0 then
+				Hunt.badSince = os.clock()
+			end
+			if (os.clock() - Hunt.badSince) > CFG.huntBadTimeout then
+				Auto.decision = "decline"
+				Auto.msg = "no profit " .. tostring(math.floor(CFG.huntBadTimeout)) .. "s"
+				abandonTrade(tm, "bad timeout")
+				return
+			end
+		else
+			Hunt.emptySince = 0
+			Hunt.badSince = 0
+		end
 	end
 
 	if st.State == "OPEN" then
@@ -1463,7 +1764,8 @@ end)
 task.spawn(function()
 	while not CFG.dead do
 		task.wait(0.35)
-		if CFG.auto and not CFG.dead then
+		if not CFG.dead and (CFG.auto or CFG.hunt) then
+			pcall(huntTick)
 			pcall(autoTick)
 		end
 	end
@@ -1486,6 +1788,9 @@ getgenv().CTDValues = {
 	isShown = isShown,
 	autoTick = autoTick,
 	evaluate = evaluate,
+	hunt = Hunt,
+	huntTick = huntTick,
+	offerOnce = offerOnce,
 	auto = Auto,
 	offerItems = offerItems,
 	gemBox = gemBox,
