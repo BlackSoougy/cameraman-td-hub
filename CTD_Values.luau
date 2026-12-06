@@ -69,16 +69,8 @@ local CFG = {
 	strictUnknown = false, -- true = не принимать, если есть юнит вне прайс-листа
 	verifyStrict = true, -- сверять окно с состоянием с сервера перед каждым действием
 	autoDecline = false, -- true = снимать готовность, если оферта просела
-	-- охота: сам шлёт запросы и собирает свою половину
-	hunt = false,
-	huntGiveMax = 0, -- 0 = без потолка, отдаём всё
-	huntGiveCount = 0, -- 0 = все юниты в оффер
-	huntGems = 0, -- сколько гемов класть
-	huntWait = 8, -- ждать, пока сервер реально создаст трейд
-	huntEmptyTimeout = 20, -- терпеть пустую вторую сторону
-	huntBadTimeout = 15, -- терпеть невыгодную вторую сторону
-	huntCooldown = 6, -- пауза между запросами
-	huntMaxRequests = 40, -- потолок запросов за сессию
+	-- охота идёт вместе с auto: отдельного выключателя нет
+	huntGems = 0, -- сколько гемов класть в оффер
 }
 
 local function log(msg)
@@ -1220,6 +1212,14 @@ end
 -- молчит, а TradeAddItem/TradeSetCurrency возвращают false. Поэтому "окно
 -- открылось" != "трейд есть": ждём именно состояние с сервера.
 
+-- Внутренние тайминги. Это не настройки: они нужны только чтобы не спамить
+-- сервер запросами и не висеть вечно в мёртвом окне.
+local HUNT_WAIT = 5 -- ждать, пока сервер реально создаст трейд
+local HUNT_EMPTY = 12 -- терпеть пустую вторую сторону
+local HUNT_BAD = 10 -- терпеть невыгодную вторую сторону
+local HUNT_GAP = 1.2 -- пауза между запросами
+local HUNT_REPEAT = 20 -- одному и тому же не чаще, чем раз в 20 с
+
 local Hunt = {
 	state = "idle", -- idle | requesting | open | done
 	target = nil,
@@ -1230,6 +1230,7 @@ local Hunt = {
 	emptySince = 0,
 	badSince = 0,
 	lastErr = "",
+	waitLeft = 0,
 	tried = {}, -- name -> os.time(), чтобы не долбить одного и того же
 }
 
@@ -1243,22 +1244,30 @@ local function playerNames()
 	return list
 end
 
--- следующий, кому ещё не стучались (или стучались давно)
+-- следующий, кому можно стучаться. Запросы идут без остановки, но одного и
+-- того же игрока не долбим чаще HUNT_REPEAT: иначе сервер режет по рейту, а
+-- человек просто жмёт "отклонить". Возвращает имя и, если никого нет, сколько
+-- секунд ждать до ближайшего.
 local function nextTarget()
 	local now = os.time()
 	local best, bestAt = nil, math.huge
 	for _, name in ipairs(playerNames()) do
 		local at = Hunt.tried[name]
-		if not at or (now - at) > 300 then
-			if at == nil then
-				return name
-			end
-			if at < bestAt then
-				best, bestAt = name, at
-			end
+		if not at then
+			return name, 0
+		end
+		if at < bestAt then
+			best, bestAt = name, at
 		end
 	end
-	return best
+	if not best then
+		return nil, 0 -- в сервере больше никого
+	end
+	local left = HUNT_REPEAT - (now - bestAt)
+	if left > 0 then
+		return nil, left
+	end
+	return best, 0
 end
 
 -- карточки моего инвентаря внутри окна трейда, от дешёвых к дорогим
@@ -1353,7 +1362,7 @@ local function abandonTrade(tm, why)
 end
 
 local function huntTick()
-	if not CFG.hunt then
+	if not CFG.auto then
 		Hunt.state = "idle"
 		return
 	end
@@ -1383,9 +1392,15 @@ local function huntTick()
 
 	-- окно открыто, но сервер молчит: запрос не приняли
 	if open and not live then
-		if Hunt.state == "requesting" and (os.clock() - Hunt.stateAt) > CFG.huntWait then
+		local since = os.clock() - Hunt.stateAt
+		if Hunt.state == "requesting" and since > HUNT_WAIT then
 			abandonTrade(tm, "no server trade")
-			task.wait(CFG.huntCooldown)
+			return
+		end
+		-- мёртвое окно (сервер уже отменил, а панель висит): добиваем ещё раз,
+		-- иначе следующий запрос никогда не уйдёт
+		if Hunt.state ~= "requesting" and since > HUNT_WAIT then
+			abandonTrade(tm, "stale window")
 		end
 		return
 	end
@@ -1397,17 +1412,20 @@ local function huntTick()
 		Hunt.target = nil
 	end
 
-	if Hunt.reqCount >= CFG.huntMaxRequests then
-		Hunt.state = "limit"
-		return
-	end
-	if (os.clock() - Hunt.reqAt) < CFG.huntCooldown then
+	if (os.clock() - Hunt.reqAt) < HUNT_GAP then
 		return
 	end
 
-	local name = nextTarget()
+	local name, wait = nextTarget()
 	if not name then
-		Hunt.state = "exhausted"
+		-- либо в сервере никого, либо все получили запрос только что
+		if wait > 0 then
+			Hunt.state = "waiting"
+			Hunt.waitLeft = math.floor(wait)
+		else
+			Hunt.state = "alone"
+			Hunt.waitLeft = 0
+		end
 		return
 	end
 
@@ -1422,6 +1440,7 @@ local function huntTick()
 	Hunt.stateAt = os.clock()
 	Hunt.reqAt = os.clock()
 	Hunt.reqCount = Hunt.reqCount + 1
+	Hunt.waitLeft = 0
 	pcall(function()
 		re:FireServer(name)
 	end)
@@ -1443,19 +1462,16 @@ local function offerOnce(tm, st)
 	end
 
 	local cands = giveCandidates(tm)
-	local budget = CFG.huntGiveMax or 0
-	local count = CFG.huntGiveCount or 0 -- 0 = все
 	local sc = offerItems(tm, "YourItemsOffer")
 	local spent, put = 0, 0
 	local slots = countItems(sc)
 
+	-- кладём ВСЁ, что есть с известной ценой: лишнее потом срежет trimToTarget,
+	-- когда вторая сторона что-то положит. Игра сама упрётся в лимит слотов.
 	for _, e in ipairs(cands) do
-		if count > 0 and put >= count then
-			break
-		end
 		-- юнит вне прайс-листа не отдаём: его цена неизвестна, и мой итог
 		-- посчитается меньше, чем я реально отдаю
-		if e.known and (budget <= 0 or (spent + e.v) <= budget) then
+		if e.known then
 			local ok, how = addToOffer(e.card)
 			task.wait(0.1)
 			local now = countItems(sc)
@@ -1607,7 +1623,7 @@ local function trimToTarget(tm, cap)
 end
 
 local function autoTick()
-	if not CFG.auto and not CFG.hunt then
+	if not CFG.auto and not CFG.auto then
 		Auto.decision = "off"
 		Auto.msg = ""
 		Auto.accepted = false
@@ -1699,7 +1715,7 @@ local function autoTick()
 	end
 
 	-- охота: один раз кладём свою половину, дальше ждём вторую сторону
-	if CFG.hunt and st.State == "OPEN" then
+	if CFG.auto and st.State == "OPEN" then
 		offerOnce(tm, st)
 	end
 
@@ -1711,7 +1727,7 @@ local function autoTick()
 	end
 
 	-- охота всегда блокирует юниты вне прайс-листа: их цена не проверена
-	if good and (CFG.strictUnknown or CFG.hunt) and (yunk > 0 or tunk > 0) then
+	if good and (CFG.strictUnknown or CFG.auto) and (yunk > 0 or tunk > 0) then
 		good = false
 		why = why .. " (unknown units)"
 	end
@@ -1719,7 +1735,7 @@ local function autoTick()
 	-- Таймауты охоты: держать вечно открытый трейд нельзя, он блокирует
 	-- следующие запросы. Пусто на той стороне -> отклоняем. Есть вещи, но
 	-- плюса нет -> тоже отклоняем, но даём больше времени.
-	if CFG.hunt and st.State == "OPEN" then
+	if CFG.auto and st.State == "OPEN" then
 		local theirsEmpty = (tt == 0 and tgems == 0)
 		-- они что-то дали, но мне всё ещё невыгодно: отрезаем от себя, пока
 		-- не выйдем в порог. Один шаг за тик, чтобы суммы не были устаревшими.
@@ -1733,9 +1749,9 @@ local function autoTick()
 			if Hunt.emptySince == 0 then
 				Hunt.emptySince = os.clock()
 			end
-			if (os.clock() - Hunt.emptySince) > CFG.huntEmptyTimeout then
+			if (os.clock() - Hunt.emptySince) > HUNT_EMPTY then
 				Auto.decision = "decline"
-				Auto.msg = "empty " .. tostring(math.floor(CFG.huntEmptyTimeout)) .. "s"
+				Auto.msg = "empty " .. tostring(math.floor(HUNT_EMPTY)) .. "s"
 				abandonTrade(tm, "empty timeout")
 				return
 			end
@@ -1744,9 +1760,9 @@ local function autoTick()
 			if Hunt.badSince == 0 then
 				Hunt.badSince = os.clock()
 			end
-			if (os.clock() - Hunt.badSince) > CFG.huntBadTimeout then
+			if (os.clock() - Hunt.badSince) > HUNT_BAD then
 				Auto.decision = "decline"
-				Auto.msg = "no profit " .. tostring(math.floor(CFG.huntBadTimeout)) .. "s"
+				Auto.msg = "no profit " .. tostring(math.floor(HUNT_BAD)) .. "s"
 				abandonTrade(tm, "bad timeout")
 				return
 			end
@@ -1947,7 +1963,7 @@ end)
 task.spawn(function()
 	while not CFG.dead do
 		task.wait(0.35)
-		if not CFG.dead and (CFG.auto or CFG.hunt) then
+		if not CFG.dead and CFG.auto then
 			pcall(huntTick)
 			pcall(autoTick)
 		end

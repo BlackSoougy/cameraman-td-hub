@@ -150,6 +150,7 @@ local Settings = {
 	WebhookMatchEnd = true,
 	WebhookSummon = true,
 	WebhookUserID = "",
+	Lang = "", -- "" = язык ещё не выбран, при старте спросим
 }
 Hub.Settings = Settings
 Hub.SettingsFolder = Hub.Folder .. "/Settings"
@@ -369,6 +370,577 @@ function Hub.SaveSettings()
 		end
 	end)
 end
+-- ==== i18n: en / ru / uk ====
+-- Перевод на лету: L("...") отдаёт строку на текущем языке, а если перевода
+-- нет — английский оригинал. Ключ — сам английский текст, поэтому обёртки
+-- вокруг виджетов ниже не требуют правок в местах вызова.
+local I18N = {
+	ru = {
+		["After Match"] = "После матча",
+		["Amount"] = "Количество",
+		["Anti-AFK"] = "Анти-АФК",
+		["Auto Buy Turkey Crate"] = "Авто-покупка турецкого ящика",
+		["Auto Claim"] = "Авто-получение",
+		["Auto Claim Daily Quests"] = "Авто-получение дейликов",
+		["Auto Claim Event Tiers"] = "Авто-получение наград ивента",
+		["Auto Claim Turkey Missions"] = "Авто-получение турецких миссий",
+		["Auto Execute"] = "Авто-запуск",
+		["Auto Join & Start"] = "Авто-вход и старт",
+		["Auto Open Crate"] = "Авто-открытие ящиков",
+		["Auto Place"] = "Авто-расстановка",
+		["Auto Play"] = "Авто-игра",
+		["Auto Play Delay"] = "Задержка авто-игры",
+		["Auto Play State"] = "Состояние авто-игры",
+		["Auto Play is disabled."] = "Авто-игра выключена.",
+		["Auto Playback Every Match"] = "Авто-воспроизведение каждый матч",
+		["Auto Return For Rewards"] = "Авто-возврат за наградами",
+		["Auto Sell"] = "Авто-продажа",
+		["Auto Sell All Farm On Wave"] = "Продать весь фарм на волне",
+		["Auto Sell Unit In Inventory"] = "Авто-продажа юнита в инвентаре",
+		["Auto Skip Waves"] = "Авто-пропуск волн",
+		["Auto Speed Scale"] = "Авто-скорость",
+		["Auto Summon"] = "Авто-призыв",
+		["Auto Trader"] = "Авто-трейдер",
+		["Auto Upgrade"] = "Авто-улучшение",
+		["Auto Vote Difficulty"] = "Авто-голос за сложность",
+		["Auto return off | matches played: 0"] = "Авто-возврат выкл | матчей сыграно: 0",
+		["Automatically place towers. Waits for macro completion when Auto Playback is enabled."] = "Автоматически ставит башни. Ждёт завершения макроса, если включено авто-воспроизведение.",
+		["Automatically reload the hub after teleporting."] = "Автоматически перезапускает хаб после телепорта.",
+		["Automatically upgrade towers. Waits for macro completion when Auto Playback is enabled."] = "Автоматически улучшает башни. Ждёт завершения макроса, если включено авто-воспроизведение.",
+		["Automation"] = "Автоматизация",
+		["Black Screen"] = "Чёрный экран",
+		["Black overlay with a visible Disable button. Turns off 3D rendering when supported."] = "Чёрный оверлей с кнопкой отключения. Отключает 3D-рендер, если поддерживается.",
+		["Block Unpriced Units"] = "Блок юнитов без цены",
+		["Buy "] = "Купить ",
+		["Buy Amount"] = "Сколько купить",
+		["Camera TD Match Report"] = "Отчёт о матче Camera TD",
+		["Choose your language"] = "Выбери язык",
+		["Claim Event Pass tiers the moment the game unlocks them."] = "Забирает награды ивент-пасса сразу, как игра их открывает.",
+		["Claim Ready Missions Now"] = "Забрать готовые миссии",
+		["Claim Ready Tiers Now"] = "Забрать готовые награды",
+		["Claim completed event missions the moment they finish."] = "Забирает выполненные миссии сразу по готовности.",
+		["Crate"] = "Ящик",
+		["Crate Delay"] = "Задержка ящика",
+		["Create Macro"] = "Создать макрос",
+		["Create New Macro"] = "Новый макрос",
+		["Cross-check the trade window against the server state before every action. Refuses when they disagree."] = "Сверяет окно трейда с состоянием сервера перед каждым действием. Отказывается, если они расходятся.",
+		["Decline When Worse"] = "Отклонять при ухудшении",
+		["Delete Selected Macro"] = "Удалить выбранный макрос",
+		["Difficulty"] = "Сложность",
+		["Discord Webhook"] = "Discord вебхук",
+		["Display"] = "Отображение",
+		["Enable Webhook"] = "Включить вебхук",
+		["Enable additional tower placement locations where supported by the game."] = "Включает дополнительные места для башен, если игра поддерживает.",
+		["English"] = "English",
+		["Enter Any Names You Want"] = "Введи любые имена",
+		["Event"] = "Ивент",
+		["Event Claims"] = "Награды ивента",
+		["Event Crate"] = "Ящик ивента",
+		["Event Crate & Missions"] = "Ивент: ящики и миссии",
+		["Event Pass & Missions"] = "Ивент-пасс и миссии",
+		["Event State"] = "Состояние ивента",
+		["Event pass tiers and Turkey missions moved to the Event tab."] = "Награды ивент-пасса и турецкие миссии перенесены на вкладку Event.",
+		["FPS Boost"] = "Буст FPS",
+		["Flat Value you must be up by. 0 = only refuse trades that lose you Value."] = "Сколько Value должно быть в плюсе. 0 = отклонять только убыточные.",
+		["Flat gem amount you must be up by. Only used by the Gems and Value + Gems modes."] = "Сколько гемов должно быть в плюсе. Только для режимов Gems и Value + Gems.",
+		["Go back to the lobby every N matches so rewards can be collected."] = "Возвращаться в лобби каждые N матчей, чтобы забрать награды.",
+		["Hide Name"] = "Скрыть имя",
+		["Hide User"] = "Скрыть юзера",
+		["Hide game notifications, including waves, speed, skip and farm donations."] = "Скрывает уведомления игры: волны, скорость, скип, донаты фарма.",
+		["Hide your name in character tags, tower details, and the player list."] = "Скрывает твоё имя в тегах, деталях башен и списке игроков.",
+		["Hunter"] = "Охотник",
+		["If the offer drops below Min Profit after you already pressed Accept, un-ready it."] = "Если оффер просел ниже минимума после Accept, снимает готовность.",
+		["Import Macro"] = "Импорт макроса",
+		["Imported Macro"] = "Импортированный макрос",
+		["Info"] = "Инфо",
+		["Inventory Sell State"] = "Состояние продажи",
+		["Language"] = "Язык",
+		["Language saved. Restarting the hub..."] = "Язык сохранён. Перезапуск хаба...",
+		["Language: English"] = "Язык: English",
+		["Live (press buttons)"] = "Вживую (жать кнопки)",
+		["Live match"] = "Идёт матч",
+		["Lobby"] = "Лобби",
+		["Lobby Join Cooldown"] = "Пауза перед входом в лобби",
+		["Lookup"] = "Поиск",
+		["Macro Link"] = "Ссылка на макрос",
+		["Macro Name"] = "Имя макроса",
+		["Macro State"] = "Состояние макроса",
+		["Macro name"] = "Имя макроса",
+		["Macros"] = "Макросы",
+		["Map"] = "Карта",
+		["Market Values"] = "Рыночные цены",
+		["Match"] = "Матч",
+		["Match End"] = "Конец матча",
+		["Matches"] = "Матчи",
+		["Matches Before Return"] = "Матчей до возврата",
+		["Method"] = "Способ",
+		["Min Profit %"] = "Мин. прибыль %",
+		["Min Profit Gems"] = "Мин. прибыль гемов",
+		["Min Profit Value"] = "Мин. прибыль Value",
+		["Minimum number of players required to start the match."] = "Минимум игроков для старта матча.",
+		["Misc"] = "Разное",
+		["Modifier"] = "Модификатор",
+		["Move Around"] = "Двигаться",
+		["Moved to the Event tab: crate buy/open, event missions, event pass tiers."] = "Перенесено на вкладку Event: покупка и открытие ящиков, миссии, награды ивент-пасса.",
+		["Movement used to reach the elevator."] = "Способ дойти до лифта.",
+		["No macro actions loaded."] = "Действия макроса не загружены.",
+		["None"] = "Нет",
+		["Normal keeps units and HP. Full hides combat visuals."] = "Normal оставляет юнитов и HP. Full скрывает боевые эффекты.",
+		["Notify On Match End"] = "Уведомлять о конце матча",
+		["Notify On Summon"] = "Уведомлять о призыве",
+		["Off = only decide and log. On = really press Accept and then Confirm."] = "Выкл = только решает и пишет в лог. Вкл = реально жмёт Accept и Confirm.",
+		["On = sends trade requests to everyone in the server non-stop whenever it is not already in a trade, offers your units, and accepts only at or above Min Profit."] = "Вкл = без остановки шлёт запросы трейда всем в сервере, когда не в трейде, выставляет твоих юнитов и принимает только при прибыли не ниже минимума.",
+		["Open Amount"] = "Сколько открыть",
+		["Open Crate"] = "Открыть ящик",
+		["Open a trade or your inventory to see prices."] = "Открой трейд или инвентарь, чтобы увидеть цены.",
+		["Open owned crates. Needs inventory space."] = "Открывает свои ящики. Нужно место в инвентаре.",
+		["Panel with the total Value and Gem of both trade sides."] = "Панель с суммой Value и Gem обеих сторон трейда.",
+		["Paste a direct macro file link"] = "Вставь прямую ссылку на файл макроса",
+		["Pause on listed waves until Intermission. Separate waves with commas."] = "Пауза на указанных волнах до перерыва. Волны через запятую.",
+		["Percent of what you give. +20 means you must receive 20% more Value than you hand over."] = "Процент от того, что ты отдаёшь. +20 значит получить на 20% больше Value, чем отдаёшь.",
+		["Performance"] = "Производительность",
+		["Ping this user for Godly summons."] = "Пингует этого юзера при Godly-призыве.",
+		["PlaceAnywhere (ONLY ON PATH NOT STACK)"] = "PlaceAnywhere (ТОЛЬКО НА ПУТИ, НЕ В СТОПКУ)",
+		["Placement Range"] = "Радиус расстановки",
+		["Play"] = "Игра",
+		["Playback Mode"] = "Режим воспроизведения",
+		["Players"] = "Игроки",
+		["Position along the path: 0% at the entrance, 100% at the base."] = "Позиция по пути: 0% у входа, 100% у базы.",
+		["Pre-match Vote"] = "Голосование до матча",
+		["Price Badges"] = "Плашки цен",
+		["Price List"] = "Прайс-лист",
+		["Privacy"] = "Приватность",
+		["Ready to record or play back a macro."] = "Готов записывать или воспроизводить макрос.",
+		["Record"] = "Запись",
+		["Recorded actions: 0"] = "Записано действий: 0",
+		["Red body, face only. Local view."] = "Красное тело, только лицо. Локальный вид.",
+		["Reduce visual effects to improve performance."] = "Уменьшает эффекты для производительности.",
+		["Refresh Crate List"] = "Обновить список ящиков",
+		["Refresh Event Snapshot"] = "Обновить данные ивента",
+		["Refresh Price List"] = "Обновить прайс-лист",
+		["Refuse trades that contain units missing from the price list entirely (badge shows ?)."] = "Отклонять трейды, где есть юниты, которых нет в прайсе (плашка ?).",
+		["Remove Visual"] = "Убрать эффекты",
+		["Remove Visual Method"] = "Способ удаления эффектов",
+		["Requests go out non-stop while Auto Trader is on. Shows what it is doing right now."] = "Запросы идут без остановки, пока включён Авто-трейдер. Показывает, что он делает сейчас.",
+		["Require"] = "Требовать",
+		["Restarts the hub so every label is rebuilt in the chosen language."] = "Перезапускает хаб, чтобы все подписи собрались на выбранном языке.",
+		["Rescan Cards Now"] = "Пересканировать карточки",
+		["RightShift toggles the menu"] = "RightShift открывает меню",
+		["Russian"] = "Русский",
+		["Select Inventory Unit"] = "Выбери юнита",
+		["Select Macro"] = "Выбрать макрос",
+		["Select a unit, then choose an action. Equipped/locked copies are skipped."] = "Выбери юнита и действие. Надетые и заблокированные пропускаются.",
+		["Selected Unit"] = "Выбранный юнит",
+		["Sell At Wave"] = "Продавать на волне",
+		["Sell Delay"] = "Задержка продажи",
+		["Send Test Webhook"] = "Тестовый вебхук",
+		["Show Placement Range"] = "Показывать радиус",
+		["Show Value / Gem / Demand on unit cards in inventories and trades."] = "Показывает Value / Gem / Demand на карточках в инвентаре и трейде.",
+		["Speed Scale"] = "Скорость игры",
+		["State: Idle"] = "Состояние: простой",
+		["Stop Auto Skip At"] = "Пауза авто-пропуска на волнах",
+		["Strict Verify"] = "Строгая сверка",
+		["Summon Delay"] = "Задержка призыва",
+		["Time: recorded timeline. Hybrid: wave + recorded timing. Money: current funds. All wait for server confirmation."] = "Time: записанный таймлайн. Hybrid: волна + записанное время. Money: текущие деньги. Всё ждёт подтверждения сервера.",
+		["Tracked Missions"] = "Отслеживаемые миссии",
+		["Trade Calculator"] = "Калькулятор трейда",
+		["Turkey Event"] = "Турецкий ивент",
+		["Turn Off Game Notification"] = "Отключить уведомления игры",
+		["Ukrainian"] = "Українська",
+		["Values"] = "Цены",
+		["Waiting for event data"] = "Ждём данные ивента",
+		["Waiting for match data."] = "Ждём данные матча.",
+		["Waiting for the game to push mission data."] = "Ждём, пока игра пришлёт данные миссий.",
+		["Waiting for the value list..."] = "Ждём прайс-лист...",
+		["Wave"] = "Волна",
+		["Webhook"] = "Вебхук",
+		["Webhook URL"] = "URL вебхука",
+		["Which number has to reach the minimum. Gems have no rate on the site, so they are never converted."] = "Какое число должно дойти до минимума. Курса гемов на сайте нет, поэтому они никогда не переводятся.",
+		["Your Discord user ID"] = "Твой Discord User ID",
+	},
+	uk = {
+		["After Match"] = "Після матчу",
+		["Amount"] = "Кількість",
+		["Anti-AFK"] = "Анти-АФК",
+		["Auto Buy Turkey Crate"] = "Авто-купівля турецького ящика",
+		["Auto Claim"] = "Авто-отримання",
+		["Auto Claim Daily Quests"] = "Авто-отримання дейліків",
+		["Auto Claim Event Tiers"] = "Авто-отримання нагород івенту",
+		["Auto Claim Turkey Missions"] = "Авто-отримання турецьких місій",
+		["Auto Execute"] = "Авто-запуск",
+		["Auto Join & Start"] = "Авто-вхід і старт",
+		["Auto Open Crate"] = "Авто-відкриття ящиків",
+		["Auto Place"] = "Авто-розстановка",
+		["Auto Play"] = "Авто-гра",
+		["Auto Play Delay"] = "Затримка авто-гри",
+		["Auto Play State"] = "Стан авто-гри",
+		["Auto Play is disabled."] = "Авто-гра вимкнена.",
+		["Auto Playback Every Match"] = "Авто-відтворення кожен матч",
+		["Auto Return For Rewards"] = "Авто-повернення за нагородами",
+		["Auto Sell"] = "Авто-продаж",
+		["Auto Sell All Farm On Wave"] = "Продати весь фарм на хвилі",
+		["Auto Sell Unit In Inventory"] = "Авто-продаж юніта в інвентарі",
+		["Auto Skip Waves"] = "Авто-пропуск хвиль",
+		["Auto Speed Scale"] = "Авто-швидкість",
+		["Auto Summon"] = "Авто-виклик",
+		["Auto Trader"] = "Авто-трейдер",
+		["Auto Upgrade"] = "Авто-покращення",
+		["Auto Vote Difficulty"] = "Авто-голос за складність",
+		["Auto return off | matches played: 0"] = "Авто-повернення вимк | матчів зіграно: 0",
+		["Automatically place towers. Waits for macro completion when Auto Playback is enabled."] = "Автоматично ставить вежі. Чекає завершення макросу, якщо увімкнено авто-відтворення.",
+		["Automatically reload the hub after teleporting."] = "Автоматично перезапускає хаб після телепорту.",
+		["Automatically upgrade towers. Waits for macro completion when Auto Playback is enabled."] = "Автоматично покращує вежі. Чекає завершення макросу, якщо увімкнено авто-відтворення.",
+		["Automation"] = "Автоматизація",
+		["Black Screen"] = "Чорний екран",
+		["Black overlay with a visible Disable button. Turns off 3D rendering when supported."] = "Чорний оверлей з кнопкою вимкнення. Вимикає 3D-рендер, якщо підтримується.",
+		["Block Unpriced Units"] = "Блок юнітів без ціни",
+		["Buy "] = "Купити ",
+		["Buy Amount"] = "Скільки купити",
+		["Camera TD Match Report"] = "Звіт про матч Camera TD",
+		["Choose your language"] = "Обери мову",
+		["Claim Event Pass tiers the moment the game unlocks them."] = "Забирає нагороди івент-пасу одразу, як гра їх відкриває.",
+		["Claim Ready Missions Now"] = "Забрати готові місії",
+		["Claim Ready Tiers Now"] = "Забрати готові нагороди",
+		["Claim completed event missions the moment they finish."] = "Забирає виконані місії одразу по готовності.",
+		["Crate"] = "Ящик",
+		["Crate Delay"] = "Затримка ящика",
+		["Create Macro"] = "Створити макрос",
+		["Create New Macro"] = "Новий макрос",
+		["Cross-check the trade window against the server state before every action. Refuses when they disagree."] = "Звіряє вікно трейду зі станом сервера перед кожною дією. Відмовляється, якщо вони розходяться.",
+		["Decline When Worse"] = "Відхиляти при погіршенні",
+		["Delete Selected Macro"] = "Видалити обраний макрос",
+		["Difficulty"] = "Складність",
+		["Discord Webhook"] = "Discord вебхук",
+		["Display"] = "Відображення",
+		["Enable Webhook"] = "Увімкнути вебхук",
+		["Enable additional tower placement locations where supported by the game."] = "Вмикає додаткові місця для веж, якщо гра підтримує.",
+		["English"] = "English",
+		["Enter Any Names You Want"] = "Введи будь-які імена",
+		["Event"] = "Івент",
+		["Event Claims"] = "Нагороди івенту",
+		["Event Crate"] = "Ящик івенту",
+		["Event Crate & Missions"] = "Івент: ящики та місії",
+		["Event Pass & Missions"] = "Івент-пас і місії",
+		["Event State"] = "Стан івенту",
+		["Event pass tiers and Turkey missions moved to the Event tab."] = "Нагороди івент-пасу та турецькі місії перенесено на вкладку Event.",
+		["FPS Boost"] = "Буст FPS",
+		["Flat Value you must be up by. 0 = only refuse trades that lose you Value."] = "Скільки Value має бути в плюсі. 0 = відхиляти лише збиткові.",
+		["Flat gem amount you must be up by. Only used by the Gems and Value + Gems modes."] = "Скільки гемів має бути в плюсі. Лише для режимів Gems і Value + Gems.",
+		["Go back to the lobby every N matches so rewards can be collected."] = "Повертатися в лобі кожні N матчів, щоб забрати нагороди.",
+		["Hide Name"] = "Сховати ім'я",
+		["Hide User"] = "Сховати юзера",
+		["Hide game notifications, including waves, speed, skip and farm donations."] = "Ховає сповіщення гри: хвилі, швидкість, скіп, донати фарму.",
+		["Hide your name in character tags, tower details, and the player list."] = "Ховає твоє ім'я в тегах, деталях веж і списку гравців.",
+		["Hunter"] = "Мисливець",
+		["If the offer drops below Min Profit after you already pressed Accept, un-ready it."] = "Якщо оффер просів нижче мінімуму після Accept, знімає готовність.",
+		["Import Macro"] = "Імпорт макросу",
+		["Imported Macro"] = "Імпортований макрос",
+		["Info"] = "Інфо",
+		["Inventory Sell State"] = "Стан продажу",
+		["Language"] = "Мова",
+		["Language saved. Restarting the hub..."] = "Мову збережено. Перезапуск хабу...",
+		["Language: English"] = "Мова: English",
+		["Live (press buttons)"] = "Наживо (тиснути кнопки)",
+		["Live match"] = "Триває матч",
+		["Lobby"] = "Лобі",
+		["Lobby Join Cooldown"] = "Пауза перед входом у лобі",
+		["Lookup"] = "Пошук",
+		["Macro Link"] = "Посилання на макрос",
+		["Macro Name"] = "Ім'я макросу",
+		["Macro State"] = "Стан макросу",
+		["Macro name"] = "Ім'я макросу",
+		["Macros"] = "Макроси",
+		["Map"] = "Мапа",
+		["Market Values"] = "Ринкові ціни",
+		["Match"] = "Матч",
+		["Match End"] = "Кінець матчу",
+		["Matches"] = "Матчі",
+		["Matches Before Return"] = "Матчів до повернення",
+		["Method"] = "Спосіб",
+		["Min Profit %"] = "Мін. прибуток %",
+		["Min Profit Gems"] = "Мін. прибуток гемів",
+		["Min Profit Value"] = "Мін. прибуток Value",
+		["Minimum number of players required to start the match."] = "Мінімум гравців для старту матчу.",
+		["Misc"] = "Різне",
+		["Modifier"] = "Модифікатор",
+		["Move Around"] = "Рухатися",
+		["Moved to the Event tab: crate buy/open, event missions, event pass tiers."] = "Перенесено на вкладку Event: купівля та відкриття ящиків, місії, нагороди івент-пасу.",
+		["Movement used to reach the elevator."] = "Спосіб дійти до ліфта.",
+		["No macro actions loaded."] = "Дії макросу не завантажено.",
+		["None"] = "Немає",
+		["Normal keeps units and HP. Full hides combat visuals."] = "Normal залишає юнітів і HP. Full ховає бойові ефекти.",
+		["Notify On Match End"] = "Сповіщати про кінець матчу",
+		["Notify On Summon"] = "Сповіщати про виклик",
+		["Off = only decide and log. On = really press Accept and then Confirm."] = "Вимк = лише вирішує та пише в лог. Увімк = реально тисне Accept і Confirm.",
+		["On = sends trade requests to everyone in the server non-stop whenever it is not already in a trade, offers your units, and accepts only at or above Min Profit."] = "Увімк = без зупинки надсилає запити трейду всім у сервері, коли не в трейді, виставляє твоїх юнітів і приймає лише за прибутку не нижче мінімуму.",
+		["Open Amount"] = "Скільки відкрити",
+		["Open Crate"] = "Відкрити ящик",
+		["Open a trade or your inventory to see prices."] = "Відкрий трейд або інвентар, щоб побачити ціни.",
+		["Open owned crates. Needs inventory space."] = "Відкриває власні ящики. Потрібне місце в інвентарі.",
+		["Panel with the total Value and Gem of both trade sides."] = "Панель із сумою Value та Gem обох сторін трейду.",
+		["Paste a direct macro file link"] = "Встав пряме посилання на файл макросу",
+		["Pause on listed waves until Intermission. Separate waves with commas."] = "Пауза на вказаних хвилях до перерви. Хвилі через кому.",
+		["Percent of what you give. +20 means you must receive 20% more Value than you hand over."] = "Відсоток від того, що ти віддаєш. +20 означає отримати на 20% більше Value, ніж віддаєш.",
+		["Performance"] = "Продуктивність",
+		["Ping this user for Godly summons."] = "Пінгує цього юзера при Godly-виклику.",
+		["PlaceAnywhere (ONLY ON PATH NOT STACK)"] = "PlaceAnywhere (ТІЛЬКИ НА ШЛЯХУ, НЕ В СТОС)",
+		["Placement Range"] = "Радіус розстановки",
+		["Play"] = "Гра",
+		["Playback Mode"] = "Режим відтворення",
+		["Players"] = "Гравці",
+		["Position along the path: 0% at the entrance, 100% at the base."] = "Позиція по шляху: 0% біля входу, 100% біля бази.",
+		["Pre-match Vote"] = "Голосування до матчу",
+		["Price Badges"] = "Плашки цін",
+		["Price List"] = "Прайс-лист",
+		["Privacy"] = "Приватність",
+		["Ready to record or play back a macro."] = "Готовий записувати або відтворювати макрос.",
+		["Record"] = "Запис",
+		["Recorded actions: 0"] = "Записано дій: 0",
+		["Red body, face only. Local view."] = "Червоне тіло, лише обличчя. Локальний вид.",
+		["Reduce visual effects to improve performance."] = "Зменшує ефекти для продуктивності.",
+		["Refresh Crate List"] = "Оновити список ящиків",
+		["Refresh Event Snapshot"] = "Оновити дані івенту",
+		["Refresh Price List"] = "Оновити прайс-лист",
+		["Refuse trades that contain units missing from the price list entirely (badge shows ?)."] = "Відхиляти трейди, де є юніти, яких немає в прайсі (плашка ?).",
+		["Remove Visual"] = "Прибрати ефекти",
+		["Remove Visual Method"] = "Спосіб видалення ефектів",
+		["Requests go out non-stop while Auto Trader is on. Shows what it is doing right now."] = "Запити йдуть без зупинки, поки увімкнено Авто-трейдер. Показує, що він робить зараз.",
+		["Require"] = "Вимагати",
+		["Restarts the hub so every label is rebuilt in the chosen language."] = "Перезапускає хаб, щоб усі підписи зібралися обраною мовою.",
+		["Rescan Cards Now"] = "Пересканувати картки",
+		["RightShift toggles the menu"] = "RightShift відкриває меню",
+		["Russian"] = "Русский",
+		["Select Inventory Unit"] = "Обери юніта",
+		["Select Macro"] = "Обрати макрос",
+		["Select a unit, then choose an action. Equipped/locked copies are skipped."] = "Обери юніта та дію. Одягнені й заблоковані пропускаються.",
+		["Selected Unit"] = "Обраний юніт",
+		["Sell At Wave"] = "Продавати на хвилі",
+		["Sell Delay"] = "Затримка продажу",
+		["Send Test Webhook"] = "Тестовий вебхук",
+		["Show Placement Range"] = "Показувати радіус",
+		["Show Value / Gem / Demand on unit cards in inventories and trades."] = "Показує Value / Gem / Demand на картках в інвентарі та трейді.",
+		["Speed Scale"] = "Швидкість гри",
+		["State: Idle"] = "Стан: простій",
+		["Stop Auto Skip At"] = "Пауза авто-пропуску на хвилях",
+		["Strict Verify"] = "Сувора звірка",
+		["Summon Delay"] = "Затримка виклику",
+		["Time: recorded timeline. Hybrid: wave + recorded timing. Money: current funds. All wait for server confirmation."] = "Time: записаний таймлайн. Hybrid: хвиля + записаний час. Money: поточні гроші. Усе чекає підтвердження сервера.",
+		["Tracked Missions"] = "Відстежувані місії",
+		["Trade Calculator"] = "Калькулятор трейду",
+		["Turkey Event"] = "Турецький івент",
+		["Turn Off Game Notification"] = "Вимкнути сповіщення гри",
+		["Ukrainian"] = "Українська",
+		["Values"] = "Ціни",
+		["Waiting for event data"] = "Чекаємо дані івенту",
+		["Waiting for match data."] = "Чекаємо дані матчу.",
+		["Waiting for the game to push mission data."] = "Чекаємо, доки гра надішле дані місій.",
+		["Waiting for the value list..."] = "Чекаємо прайс-лист...",
+		["Wave"] = "Хвиля",
+		["Webhook"] = "Вебхук",
+		["Webhook URL"] = "URL вебхука",
+		["Which number has to reach the minimum. Gems have no rate on the site, so they are never converted."] = "Яке число має дійти до мінімуму. Курсу гемів на сайті немає, тому вони ніколи не перераховуються.",
+		["Your Discord user ID"] = "Твій Discord User ID",
+	},
+}
+Hub.RawURL = "https://raw.githubusercontent.com/BlackSoougy/cameraman-td-hub/main/CTD_Hub.luau"
+Hub.LangNames = { en = "English", ru = "Русский", uk = "Українська" }
+Hub.LangOrder = { "en", "ru", "uk" }
+do
+	local saved = tostring(Settings.Lang or "")
+	if saved ~= "en" and saved ~= "ru" and saved ~= "uk" then
+		saved = "en"
+	end
+	Hub.Lang = saved
+end
+local function L(s)
+	if type(s) ~= "string" then
+		return s
+	end
+	local d = I18N[Hub.Lang]
+	if not d then
+		return s
+	end
+	return d[s] or s
+end
+Hub.L = L
+
+-- перезапуск хаба: единственный надёжный способ перерисовать все подписи,
+-- потому что окно строится один раз и строки в него уже впечатаны
+function Hub.ReloadHub()
+	local ok, src = pcall(function()
+		return game:HttpGet(Hub.RawURL .. "?t=" .. tostring(os.time()))
+	end)
+	local chunk
+	if ok and type(src) == "string" and #src > 2000 then
+		chunk = loadstring(src)
+	end
+	if not chunk then
+		Hub.SetStatus("Macro", "Language saved. Re-execute the hub to apply.")
+		return false
+	end
+	task.delay(0.4, function()
+		pcall(function()
+			if Hub.Destroy then
+				Hub.Destroy()
+			end
+		end)
+		local env = type(getgenv) == "function" and getgenv() or _G
+		env.__CameraTDBoot = nil
+		env.CameraTDHub = nil
+		task.wait(0.2)
+		local ran, err = pcall(chunk)
+		if not ran then
+			warn("[Camera TD Hub] reload failed: " .. tostring(err))
+		end
+	end)
+	return true
+end
+
+function Hub.SetLanguage(code)
+	if code ~= "en" and code ~= "ru" and code ~= "uk" then
+		return
+	end
+	if code == Hub.Lang and Settings.Lang == code then
+		return
+	end
+	Settings.Lang = code
+	Hub.Lang = code
+	if Hub.FS then
+		pcall(Hub.Write, Hub.SettingsFile, Settings)
+	end
+	Hub.ReloadHub()
+end
+
+-- выбор языка на старте. Блокирует сборку окна, пока язык не выбран:
+-- иначе подписи успеют впечататься по-английски.
+function Hub.ChooseLanguage()
+	local pg = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if not pg then
+		return "en"
+	end
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "CameraTDLanguage"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 2000
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Parent = pg
+
+	local dim = Instance.new("Frame")
+	dim.Size = UDim2.fromScale(1, 1)
+	dim.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+	dim.BackgroundTransparency = 0.35
+	dim.BorderSizePixel = 0
+	dim.Parent = gui
+
+	local card = Instance.new("Frame")
+	card.AnchorPoint = Vector2.new(0.5, 0.5)
+	card.Position = UDim2.fromScale(0.5, 0.5)
+	card.Size = UDim2.fromOffset(392, 196)
+	card.BackgroundColor3 = Color3.fromRGB(20, 22, 27)
+	card.BorderSizePixel = 0
+	card.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 10)
+	corner.Parent = card
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(46, 50, 60)
+	stroke.Thickness = 1
+	stroke.Parent = card
+
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(1, 0, 0, 26)
+	title.Position = UDim2.fromOffset(0, 30)
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.GothamBold
+	title.TextSize = 17
+	title.TextColor3 = Color3.fromRGB(236, 238, 244)
+	title.Text = "Choose your language"
+	title.Parent = card
+
+	local sub = Instance.new("TextLabel")
+	sub.Size = UDim2.new(1, 0, 0, 18)
+	sub.Position = UDim2.fromOffset(0, 58)
+	sub.BackgroundTransparency = 1
+	sub.Font = Enum.Font.Gotham
+	sub.TextSize = 12
+	sub.TextColor3 = Color3.fromRGB(140, 146, 160)
+	sub.Text = "Выбери язык  ·  Обери мову"
+	sub.Parent = card
+
+	local picked
+	local row = Instance.new("Frame")
+	row.AnchorPoint = Vector2.new(0.5, 0)
+	row.Position = UDim2.new(0.5, 0, 0, 100)
+	row.Size = UDim2.fromOffset(336, 44)
+	row.BackgroundTransparency = 1
+	row.Parent = card
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.Padding = UDim.new(0, 8)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = row
+
+	local order = { "en", "ru", "uk" }
+	for i, code in ipairs(order) do
+		local btn = Instance.new("TextButton")
+		btn.Size = UDim2.fromOffset(106, 44)
+		btn.LayoutOrder = i
+		btn.BackgroundColor3 = Color3.fromRGB(32, 35, 42)
+		btn.BorderSizePixel = 0
+		btn.AutoButtonColor = true
+		btn.Font = Enum.Font.GothamBold
+		btn.TextSize = 14
+		btn.TextColor3 = Color3.fromRGB(236, 238, 244)
+		btn.Text = Hub.LangNames[code]
+		btn.Parent = row
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0, 8)
+		c.Parent = btn
+		local s = Instance.new("UIStroke")
+		s.Color = Color3.fromRGB(52, 56, 66)
+		s.Thickness = 1
+		s.Parent = btn
+		btn.MouseEnter:Connect(function()
+			btn.BackgroundColor3 = Color3.fromRGB(44, 48, 58)
+		end)
+		btn.MouseLeave:Connect(function()
+			btn.BackgroundColor3 = Color3.fromRGB(32, 35, 42)
+		end)
+		btn.MouseButton1Click:Connect(function()
+			picked = code
+		end)
+	end
+
+	local hint = Instance.new("TextLabel")
+	hint.Position = UDim2.fromOffset(0, 156)
+	hint.Size = UDim2.new(1, 0, 0, 16)
+	hint.BackgroundTransparency = 1
+	hint.Font = Enum.Font.Gotham
+	hint.TextSize = 11
+	hint.TextColor3 = Color3.fromRGB(104, 110, 124)
+	hint.Text = "Camera TD Hub"
+	hint.Parent = card
+
+	local t0 = os.clock()
+	while not picked and os.clock() - t0 < 20 and gui.Parent do
+		task.wait(0.1)
+	end
+	gui:Destroy()
+	return picked or "en"
+end
+
+do
+	local saved = tostring(Settings.Lang or "")
+	if saved ~= "en" and saved ~= "ru" and saved ~= "uk" then
+		Settings.Lang = Hub.ChooseLanguage()
+		Hub.Lang = Settings.Lang
+		if Hub.FS then
+			pcall(Hub.Write, Hub.SettingsFile, Settings)
+		end
+	end
+end
+
 Hub.BlackScreenPersistence = {
 	Get = function()
 		return Settings.BlackScreen == true
@@ -7217,6 +7789,48 @@ local l11ll111l1, _0x6b12 = pcall(function()
 	local IlllIIl1 = _sut_xbvcoa:CreateWindow(_0x6195)
 	Hub.Window = IlllIIl1
 	_1llIII1lll.WindowCreated = os.clock()
+	-- перевод: оборачиваем фабрики виджетов один раз, поэтому все подписи ниже
+	-- проходят через L() без правок в местах вызова. Values (элементы
+	-- выпадающих списков) НЕ трогаем: по ним сравнивается состояние.
+	do
+		local fields = { "Title", "Desc", "Placeholder" }
+		local function translateArgs(a)
+			if type(a) ~= "table" then
+				return a
+			end
+			for _, f in ipairs(fields) do
+				local v = a[f]
+				if type(v) == "string" then
+					a[f] = L(v)
+				end
+			end
+			return a
+		end
+		local function wrapTab(t)
+			if type(t) ~= "table" then
+				return t
+			end
+			for _, m in ipairs({ "Toggle", "Input", "Dropdown", "Section", "Button", "Paragraph", "Slider", "Keybind" }) do
+				local orig = t[m]
+				if type(orig) == "function" then
+					pcall(function()
+						rawset(t, m, function(self, a, ...)
+							return orig(self, translateArgs(a), ...)
+						end)
+					end)
+				end
+			end
+			return t
+		end
+		local origTab = IlllIIl1.Tab
+		if type(origTab) == "function" then
+			pcall(function()
+				rawset(IlllIIl1, "Tab", function(self, a, ...)
+					return wrapTab(origTab(self, translateArgs(a), ...))
+				end)
+			end)
+		end
+	end
 	local _aftbnmtqhqz = IlllIIl1:Tab({ Title = "Lobby", Icon = "door-open" })
 	local _0xEVENTTAB = IlllIIl1:Tab({ Title = "Event", Icon = "gift" })
 	local _0xVALUES = IlllIIl1:Tab({ Title = "Values", Icon = "tag" })
@@ -7408,6 +8022,21 @@ local l11ll111l1, _0x6b12 = pcall(function()
 			end
 			return true
 		end
+		lII11l1lI:Section({ Title = "Language" })
+		lII11l1lI:Dropdown({
+			Title = "Language",
+			Desc = "Restarts the hub so every label is rebuilt in the chosen language.",
+			Values = { "English", "Русский", "Українська" },
+			Value = Hub.LangNames[Hub.Lang] or "English",
+			Multi = false,
+			Callback = function(_0xLangPick)
+				local map = { English = "en", ["Русский"] = "ru", ["Українська"] = "uk" }
+				local code = map[tostring(_0xLangPick)]
+				if code then
+					Hub.SetLanguage(code)
+				end
+			end,
+		})
 		lII11l1lI:Section({ Title = "Display" })
 		_0x49f38 = lII11l1lI:Toggle({
 			Title = "Black Screen",
@@ -7738,12 +8367,20 @@ local l11ll111l1, _0x6b12 = pcall(function()
 	_0xVALUES:Section({ Title = "Auto Trader" })
 	_0xVALUES:Toggle({
 		Title = "Auto Trader",
-		Desc = "Accept a trade only when your net result (received minus given) is at or above Min Profit.",
+		Desc = "On = sends trade requests to everyone in the server non-stop whenever it is not already in a trade, offers your units, and accepts only at or above Min Profit.",
 		Value = Settings.AutoTrader == true,
 		Callback = function(_0x88c)
 			local _0x6b1 = getgenv().CTDValues
 			if _0x6b1 then
 				_0x6b1.CFG.auto = _0x88c == true
+				if _0x88c == true then
+					-- новый заход: помним только что отправленные запросы
+					_0x6b1.hunt.tried = {}
+					_0x6b1.hunt.reqCount = 0
+					_0x6b1.hunt.state = "idle"
+					_0x6b1.hunt.stateAt = 0
+					_0x6b1.hunt.reqAt = 0
+				end
 			end
 			Settings.AutoTrader = _0x88c == true
 			Hub.SaveSettings()
@@ -7863,87 +8500,9 @@ local l11ll111l1, _0x6b12 = pcall(function()
 			Hub.SaveSettings()
 		end,
 	})
-	_0xVALUES:Section({ Title = "Trade Hunter" })
 	Hub.Widgets.HuntState = _0xVALUES:Paragraph({
 		Title = "Hunter",
-		Desc = "Off. When on, it sends trade requests by itself and fills your side.",
-	})
-	_0xVALUES:Toggle({
-		Title = "Hunt Trades",
-		Desc = "Send trade requests to players in the server, offer your cheapest units, keep only profitable ones.",
-		Value = Settings.Hunt == true,
-		Callback = function(_0x894)
-			local _0x6b1 = getgenv().CTDValues
-			if _0x6b1 then
-				_0x6b1.CFG.hunt = _0x894 == true
-				if _0x894 == true then
-					_0x6b1.hunt.tried = {}
-					_0x6b1.hunt.reqCount = 0
-				end
-			end
-			Settings.Hunt = _0x894 == true
-			Hub.SaveSettings()
-		end,
-	})
-	_0xVALUES:Input({
-		Title = "Give Up To (Value)",
-		Desc = "Hard cap on the total Value the hunter may put up. 0 = no cap, it offers everything.",
-		Placeholder = "0",
-		Value = tostring(Settings.HuntGiveMax or 0),
-		Callback = function(_0x895)
-			local _n = tonumber((tostring(_0x895 or "0"):gsub("[^%d]", ""))) or 0
-			Settings.HuntGiveMax = _n
-			local _0x6b1 = getgenv().CTDValues
-			if _0x6b1 then
-				_0x6b1.CFG.huntGiveMax = _n
-			end
-			Hub.SaveSettings()
-		end,
-	})
-	_0xVALUES:Input({
-		Title = "Units Per Offer",
-		Desc = "How many units to put up. 0 = everything you own. Units outside the price list are never offered.",
-		Placeholder = "0",
-		Value = tostring(Settings.HuntGiveCount or 0),
-		Callback = function(_0x896)
-			local _n = tonumber((tostring(_0x896 or "0"):gsub("[^%d]", ""))) or 0
-			Settings.HuntGiveCount = _n
-			local _0x6b1 = getgenv().CTDValues
-			if _0x6b1 then
-				_0x6b1.CFG.huntGiveCount = _n
-			end
-			Hub.SaveSettings()
-		end,
-	})
-	_0xVALUES:Input({
-		Title = "Empty Timeout (s)",
-		Desc = "If the other side puts nothing for this long, decline and move to the next player.",
-		Placeholder = "20",
-		Value = tostring(Settings.HuntEmptyTimeout or 20),
-		Callback = function(_0x897)
-			local _n = tonumber((tostring(_0x897 or "20"):gsub("[^%d]", ""))) or 20
-			Settings.HuntEmptyTimeout = _n
-			local _0x6b1 = getgenv().CTDValues
-			if _0x6b1 then
-				_0x6b1.CFG.huntEmptyTimeout = _n
-			end
-			Hub.SaveSettings()
-		end,
-	})
-	_0xVALUES:Input({
-		Title = "Max Requests",
-		Desc = "Cap on how many trade requests the hunter may send this session. 0 = unlimited.",
-		Placeholder = "40",
-		Value = tostring(Settings.HuntMaxRequests or 40),
-		Callback = function(_0x898)
-			local _n = tonumber((tostring(_0x898 or "40"):gsub("[^%d]", ""))) or 40
-			Settings.HuntMaxRequests = _n
-			local _0x6b1 = getgenv().CTDValues
-			if _0x6b1 then
-				_0x6b1.CFG.huntMaxRequests = _n
-			end
-			Hub.SaveSettings()
-		end,
+		Desc = "Requests go out non-stop while Auto Trader is on. Shows what it is doing right now.",
 	})
 	_0xVALUES:Button({
 		Title = "Rescan Cards Now",
@@ -10064,16 +10623,8 @@ _1llIII1lll.HubReady = os.clock()
 		strictUnknown = false, -- true = не принимать, если есть юнит вне прайс-листа
 		verifyStrict = true, -- сверять окно с состоянием с сервера перед каждым действием
 		autoDecline = false, -- true = снимать готовность, если оферта просела
-		-- охота: сам шлёт запросы и собирает свою половину
-		hunt = false,
-		huntGiveMax = 0, -- 0 = без потолка, отдаём всё
-		huntGiveCount = 0, -- 0 = все юниты в оффер
-		huntGems = 0, -- сколько гемов класть
-		huntWait = 8, -- ждать, пока сервер реально создаст трейд
-		huntEmptyTimeout = 20, -- терпеть пустую вторую сторону
-		huntBadTimeout = 15, -- терпеть невыгодную вторую сторону
-		huntCooldown = 6, -- пауза между запросами
-		huntMaxRequests = 40, -- потолок запросов за сессию
+		-- охота идёт вместе с auto: отдельного выключателя нет
+		huntGems = 0, -- сколько гемов класть в оффер
 	}
 
 	local function log(msg)
@@ -11217,6 +11768,14 @@ _1llIII1lll.HubReady = os.clock()
 	-- молчит, а TradeAddItem/TradeSetCurrency возвращают false. Поэтому "окно
 	-- открылось" != "трейд есть": ждём именно состояние с сервера.
 
+	-- Внутренние тайминги. Это не настройки: они нужны только чтобы не спамить
+	-- сервер запросами и не висеть вечно в мёртвом окне.
+	local HUNT_WAIT = 5 -- ждать, пока сервер реально создаст трейд
+	local HUNT_EMPTY = 12 -- терпеть пустую вторую сторону
+	local HUNT_BAD = 10 -- терпеть невыгодную вторую сторону
+	local HUNT_GAP = 1.2 -- пауза между запросами
+	local HUNT_REPEAT = 20 -- одному и тому же не чаще, чем раз в 20 с
+
 	local Hunt = {
 		state = "idle", -- idle | requesting | open | done
 		target = nil,
@@ -11227,6 +11786,7 @@ _1llIII1lll.HubReady = os.clock()
 		emptySince = 0,
 		badSince = 0,
 		lastErr = "",
+		waitLeft = 0,
 		tried = {}, -- name -> os.time(), чтобы не долбить одного и того же
 	}
 
@@ -11240,22 +11800,30 @@ _1llIII1lll.HubReady = os.clock()
 		return list
 	end
 
-	-- следующий, кому ещё не стучались (или стучались давно)
+	-- следующий, кому можно стучаться. Запросы идут без остановки, но одного и
+	-- того же игрока не долбим чаще HUNT_REPEAT: иначе сервер режет по рейту, а
+	-- человек просто жмёт "отклонить". Возвращает имя и, если никого нет, сколько
+	-- секунд ждать до ближайшего.
 	local function nextTarget()
 		local now = os.time()
 		local best, bestAt = nil, math.huge
 		for _, name in ipairs(playerNames()) do
 			local at = Hunt.tried[name]
-			if not at or (now - at) > 300 then
-				if at == nil then
-					return name
-				end
-				if at < bestAt then
-					best, bestAt = name, at
-				end
+			if not at then
+				return name, 0
+			end
+			if at < bestAt then
+				best, bestAt = name, at
 			end
 		end
-		return best
+		if not best then
+			return nil, 0 -- в сервере больше никого
+		end
+		local left = HUNT_REPEAT - (now - bestAt)
+		if left > 0 then
+			return nil, left
+		end
+		return best, 0
 	end
 
 	-- карточки моего инвентаря внутри окна трейда, от дешёвых к дорогим
@@ -11350,7 +11918,7 @@ _1llIII1lll.HubReady = os.clock()
 	end
 
 	local function huntTick()
-		if not CFG.hunt then
+		if not CFG.auto then
 			Hunt.state = "idle"
 			return
 		end
@@ -11380,9 +11948,15 @@ _1llIII1lll.HubReady = os.clock()
 
 		-- окно открыто, но сервер молчит: запрос не приняли
 		if open and not live then
-			if Hunt.state == "requesting" and (os.clock() - Hunt.stateAt) > CFG.huntWait then
+			local since = os.clock() - Hunt.stateAt
+			if Hunt.state == "requesting" and since > HUNT_WAIT then
 				abandonTrade(tm, "no server trade")
-				task.wait(CFG.huntCooldown)
+				return
+			end
+			-- мёртвое окно (сервер уже отменил, а панель висит): добиваем ещё раз,
+			-- иначе следующий запрос никогда не уйдёт
+			if Hunt.state ~= "requesting" and since > HUNT_WAIT then
+				abandonTrade(tm, "stale window")
 			end
 			return
 		end
@@ -11394,17 +11968,20 @@ _1llIII1lll.HubReady = os.clock()
 			Hunt.target = nil
 		end
 
-		if Hunt.reqCount >= CFG.huntMaxRequests then
-			Hunt.state = "limit"
-			return
-		end
-		if (os.clock() - Hunt.reqAt) < CFG.huntCooldown then
+		if (os.clock() - Hunt.reqAt) < HUNT_GAP then
 			return
 		end
 
-		local name = nextTarget()
+		local name, wait = nextTarget()
 		if not name then
-			Hunt.state = "exhausted"
+			-- либо в сервере никого, либо все получили запрос только что
+			if wait > 0 then
+				Hunt.state = "waiting"
+				Hunt.waitLeft = math.floor(wait)
+			else
+				Hunt.state = "alone"
+				Hunt.waitLeft = 0
+			end
 			return
 		end
 
@@ -11419,6 +11996,7 @@ _1llIII1lll.HubReady = os.clock()
 		Hunt.stateAt = os.clock()
 		Hunt.reqAt = os.clock()
 		Hunt.reqCount = Hunt.reqCount + 1
+		Hunt.waitLeft = 0
 		pcall(function()
 			re:FireServer(name)
 		end)
@@ -11440,19 +12018,16 @@ _1llIII1lll.HubReady = os.clock()
 		end
 
 		local cands = giveCandidates(tm)
-		local budget = CFG.huntGiveMax or 0
-		local count = CFG.huntGiveCount or 0 -- 0 = все
 		local sc = offerItems(tm, "YourItemsOffer")
 		local spent, put = 0, 0
 		local slots = countItems(sc)
 
+		-- кладём ВСЁ, что есть с известной ценой: лишнее потом срежет trimToTarget,
+		-- когда вторая сторона что-то положит. Игра сама упрётся в лимит слотов.
 		for _, e in ipairs(cands) do
-			if count > 0 and put >= count then
-				break
-			end
 			-- юнит вне прайс-листа не отдаём: его цена неизвестна, и мой итог
 			-- посчитается меньше, чем я реально отдаю
-			if e.known and (budget <= 0 or (spent + e.v) <= budget) then
+			if e.known then
 				local ok, how = addToOffer(e.card)
 				task.wait(0.1)
 				local now = countItems(sc)
@@ -11604,7 +12179,7 @@ _1llIII1lll.HubReady = os.clock()
 	end
 
 	local function autoTick()
-		if not CFG.auto and not CFG.hunt then
+		if not CFG.auto and not CFG.auto then
 			Auto.decision = "off"
 			Auto.msg = ""
 			Auto.accepted = false
@@ -11696,7 +12271,7 @@ _1llIII1lll.HubReady = os.clock()
 		end
 
 		-- охота: один раз кладём свою половину, дальше ждём вторую сторону
-		if CFG.hunt and st.State == "OPEN" then
+		if CFG.auto and st.State == "OPEN" then
 			offerOnce(tm, st)
 		end
 
@@ -11708,7 +12283,7 @@ _1llIII1lll.HubReady = os.clock()
 		end
 
 		-- охота всегда блокирует юниты вне прайс-листа: их цена не проверена
-		if good and (CFG.strictUnknown or CFG.hunt) and (yunk > 0 or tunk > 0) then
+		if good and (CFG.strictUnknown or CFG.auto) and (yunk > 0 or tunk > 0) then
 			good = false
 			why = why .. " (unknown units)"
 		end
@@ -11716,7 +12291,7 @@ _1llIII1lll.HubReady = os.clock()
 		-- Таймауты охоты: держать вечно открытый трейд нельзя, он блокирует
 		-- следующие запросы. Пусто на той стороне -> отклоняем. Есть вещи, но
 		-- плюса нет -> тоже отклоняем, но даём больше времени.
-		if CFG.hunt and st.State == "OPEN" then
+		if CFG.auto and st.State == "OPEN" then
 			local theirsEmpty = (tt == 0 and tgems == 0)
 			-- они что-то дали, но мне всё ещё невыгодно: отрезаем от себя, пока
 			-- не выйдем в порог. Один шаг за тик, чтобы суммы не были устаревшими.
@@ -11730,9 +12305,9 @@ _1llIII1lll.HubReady = os.clock()
 				if Hunt.emptySince == 0 then
 					Hunt.emptySince = os.clock()
 				end
-				if (os.clock() - Hunt.emptySince) > CFG.huntEmptyTimeout then
+				if (os.clock() - Hunt.emptySince) > HUNT_EMPTY then
 					Auto.decision = "decline"
-					Auto.msg = "empty " .. tostring(math.floor(CFG.huntEmptyTimeout)) .. "s"
+					Auto.msg = "empty " .. tostring(math.floor(HUNT_EMPTY)) .. "s"
 					abandonTrade(tm, "empty timeout")
 					return
 				end
@@ -11741,9 +12316,9 @@ _1llIII1lll.HubReady = os.clock()
 				if Hunt.badSince == 0 then
 					Hunt.badSince = os.clock()
 				end
-				if (os.clock() - Hunt.badSince) > CFG.huntBadTimeout then
+				if (os.clock() - Hunt.badSince) > HUNT_BAD then
 					Auto.decision = "decline"
-					Auto.msg = "no profit " .. tostring(math.floor(CFG.huntBadTimeout)) .. "s"
+					Auto.msg = "no profit " .. tostring(math.floor(HUNT_BAD)) .. "s"
 					abandonTrade(tm, "bad timeout")
 					return
 				end
@@ -11935,12 +12510,8 @@ _1llIII1lll.HubReady = os.clock()
 		CFG.autoDecline = Settings.AutoDecline == true
 		CFG.strictUnknown = Settings.AutoStrictUnknown == true
 		CFG.verifyStrict = Settings.VerifyStrict ~= false
-		-- охота
-		CFG.hunt = Settings.Hunt == true
-		CFG.huntGiveMax = tonumber(Settings.HuntGiveMax) or 0
-		CFG.huntGiveCount = math.max(0, tonumber(Settings.HuntGiveCount) or 0)
-		CFG.huntEmptyTimeout = tonumber(Settings.HuntEmptyTimeout) or 20
-		CFG.huntMaxRequests = tonumber(Settings.HuntMaxRequests) or 40
+		-- охота идёт вместе с auto: отдельного выключателя и настроек нет
+		CFG.huntGems = math.max(0, tonumber(Settings.AutoGiveGems) or 0)
 	end
 	refresh(true)
 
@@ -11968,7 +12539,7 @@ _1llIII1lll.HubReady = os.clock()
 	task.spawn(function()
 		while not CFG.dead do
 			task.wait(0.35)
-			if not CFG.dead and (CFG.auto or CFG.hunt) then
+			if not CFG.dead and CFG.auto then
 				pcall(huntTick)
 				pcall(autoTick)
 			end
@@ -11997,14 +12568,22 @@ _1llIII1lll.HubReady = os.clock()
 				if w and w.HuntState then
 					pcall(function()
 						local h = Hunt
-						local bits = {
-							"state " .. tostring(h.state),
-							"target " .. tostring(h.target),
-							"sent " .. tostring(h.reqCount),
-							"gave " .. tostring(math.floor(h.putValue or 0)) .. "V",
-						}
-						if h.lastErr ~= "" then
-							bits[#bits + 1] = h.lastErr
+						local bits
+						if not CFG.auto then
+							bits = { "off" }
+						else
+							bits = { tostring(h.state) }
+							if h.target then
+								bits[#bits + 1] = "target " .. tostring(h.target)
+							end
+							bits[#bits + 1] = "sent " .. tostring(h.reqCount)
+							bits[#bits + 1] = "gave " .. tostring(math.floor(h.putValue or 0)) .. "V"
+							if (h.waitLeft or 0) > 0 then
+								bits[#bits + 1] = "next in " .. tostring(h.waitLeft) .. "s"
+							end
+							if h.lastErr ~= "" then
+								bits[#bits + 1] = h.lastErr
+							end
 						end
 						w.HuntState:SetDesc(table.concat(bits, "  |  "))
 					end)
