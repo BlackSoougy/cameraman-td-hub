@@ -1,0 +1,1089 @@
+--[[
+	CTD_Values — рыночные цены + бейджи + калькулятор трейда
+	Источник: https://cameraman-td.vaultedvaluesx.com/value-list
+
+	Данные лежат в RSC flight-payload страницы (self.__next_f), массив "items".
+	Отдельного JSON API у сайта нет.
+
+	Опознание юнита:
+	  - своя сторона / инвентарь : uuid -> Replica.Data.Towers[uuid].Name
+	  - любая сторона            : Config.Towers.*.Icon (rbxassetid) -> имя модуля
+
+	Скрипт самостоятельный: ничего из хабовой автоматики не запускает.
+	Это тестовая копия — в CTD_Hub.luau тот же код вшит в конце файла
+	(блок "(function() ... end)()" под меткой "market values").
+	Правки дублировать в оба файла.
+]]
+
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local HS = game:GetService("HttpService")
+local LP = Players.LocalPlayer
+
+-- повторный запуск не должен плодить циклы: старый экземпляр убиваем
+-- полностью (CFG.dead), иначе его цикл продолжает прятать чужие плашки
+-- и карточки начинают мигать
+do
+	local old = getgenv().CTDValues
+	if old and old.CFG then
+		old.CFG.dead = true
+		old.CFG.badges = false
+		old.CFG.calc = false
+		local pgui = LP:FindFirstChild("PlayerGui")
+		local og = pgui and pgui:FindFirstChild("CTD_ValueCalc")
+		if og then
+			og:Destroy()
+		end
+	end
+end
+
+local URL = "https://cameraman-td.vaultedvaluesx.com/value-list"
+
+local DB = {
+	byName = {},
+	byTok = {},
+	byIcon = {},
+	list = {},
+	cache = {},
+	count = 0,
+	at = 0,
+	status = "не загружено",
+}
+
+local CFG = {
+	badges = true,
+	calc = true,
+	refreshMin = 15,
+}
+
+local function log(msg)
+	warn("[CTD_Values] " .. tostring(msg))
+end
+
+local function P(inst, path)
+	if not inst then
+		return nil
+	end
+	local cur = inst
+	for seg in tostring(path):gmatch("[^/]+") do
+		if not cur then
+			return nil
+		end
+		cur = cur:FindFirstChild(seg)
+	end
+	return cur
+end
+
+local function pg()
+	return LP:FindFirstChild("PlayerGui")
+end
+
+-- ---------------------------------------------------------------- helpers
+
+local function key(name)
+	if type(name) ~= "string" then
+		return nil
+	end
+	local s = name:lower():gsub("[^%w]", "")
+	return s ~= "" and s or nil
+end
+
+local function toks(name)
+	local t = {}
+	if type(name) ~= "string" then
+		return t
+	end
+	for w in name:lower():gmatch("[%a%d]+") do
+		t[#t + 1] = w
+	end
+	return t
+end
+
+-- ключ из слов без учёта порядка: "Titan Cinemaman" == "CinemaMan Titan"
+local function tkey(t)
+	local c = {}
+	for i = 1, #t do
+		c[i] = t[i]
+	end
+	table.sort(c)
+	return table.concat(c, "|")
+end
+
+local function toNum(v)
+	if v == nil then
+		return nil
+	end
+	local s = tostring(v):gsub(",", ""):gsub("%s", "")
+	local n = tonumber(s)
+	if not n then
+		n = tonumber((s:gsub("[^%d%.%-]", "")))
+	end
+	if not n then
+		return nil
+	end
+	return math.floor(n + 0.5)
+end
+
+local function fmt(n)
+	if not n then
+		return "—"
+	end
+	if n >= 1000000 then
+		return (string.format("%.2fM", n / 1000000):gsub("%.?0+M$", "M"))
+	end
+	if n >= 1000 then
+		return (string.format("%.1fk", n / 1000):gsub("%.0k$", "k"))
+	end
+	return tostring(n)
+end
+
+local function sgn(n)
+	local a = math.abs(n)
+	if n > 0 then
+		return "+" .. fmt(a)
+	end
+	if n < 0 then
+		return "-" .. fmt(a)
+	end
+	return "0"
+end
+
+-- сайт и модули игры расходятся в написании ("Pumkin" / "Pumpkin",
+-- "Prototype" / "Prototypes"), поэтому кроме точного ключа держим
+-- нечёткий поиск со строгими ограничителями: одинаковое число слов,
+-- совпадающее последнее слово (семейство: cameraman / speakerman / tv man),
+-- первое слово отличается не больше чем на 2 правки.
+
+local function lev(a, b)
+	local la, lb = #a, #b
+	if la == 0 then
+		return lb
+	end
+	if lb == 0 then
+		return la
+	end
+	local prev, cur = {}, {}
+	for j = 0, lb do
+		prev[j] = j
+	end
+	for i = 1, la do
+		cur[0] = i
+		local ca = a:sub(i, i)
+		for j = 1, lb do
+			local m = prev[j - 1] + ((ca == b:sub(j, j)) and 0 or 1)
+			if prev[j] + 1 < m then
+				m = prev[j] + 1
+			end
+			if cur[j - 1] + 1 < m then
+				m = cur[j - 1] + 1
+			end
+			cur[j] = m
+		end
+		prev, cur = cur, prev
+	end
+	return prev[lb]
+end
+
+-- ---------------------------------------------------------------- http
+
+local function httpGet(url)
+	local ok, body = pcall(function()
+		return game:HttpGet(url, true)
+	end)
+	if ok and type(body) == "string" and #body > 1000 then
+		return body
+	end
+	local req = (syn and syn.request) or (http and http.request) or http_request or request
+	if req then
+		local ok2, res = pcall(req, { Url = url, Method = "GET" })
+		if ok2 and type(res) == "table" and type(res.Body) == "string" then
+			return res.Body
+		end
+	end
+	return nil, tostring(body)
+end
+
+-- ---------------------------------------------------------------- parser
+
+-- собираем RSC flight: склеиваем все self.__next_f.push([1,"..."])
+local function flightOf(page)
+	local START = 'self.__next_f.push([1,"'
+	local buf = {}
+	local pos = 1
+	while true do
+		local a = page:find(START, pos, true)
+		if not a then
+			break
+		end
+		local s = a + #START
+		local i = s
+		local closed = nil
+		while i <= #page do
+			local c = page:sub(i, i)
+			if c == "\\" then
+				i = i + 2
+			elseif c == '"' then
+				closed = i
+				break
+			else
+				i = i + 1
+			end
+		end
+		if not closed then
+			break
+		end
+		local lit = '"' .. page:sub(s, closed - 1) .. '"'
+		local ok, dec = pcall(function()
+			return HS:JSONDecode(lit)
+		end)
+		if ok and type(dec) == "string" then
+			buf[#buf + 1] = dec
+		end
+		pos = closed + 1
+	end
+	return #buf > 0 and table.concat(buf) or nil
+end
+
+-- вырезаем массив "items":[...] с учётом строк и вложенности
+local function itemsArray(flight)
+	local k = flight:find('"items":[', 1, true)
+	if not k then
+		return nil
+	end
+	local start = flight:find("[", k, true)
+	if not start then
+		return nil
+	end
+	local depth, inStr, esc = 0, false, false
+	local i = start
+	while i <= #flight do
+		local c = flight:sub(i, i)
+		if inStr then
+			if esc then
+				esc = false
+			elseif c == "\\" then
+				esc = true
+			elseif c == '"' then
+				inStr = false
+			end
+		else
+			if c == '"' then
+				inStr = true
+			elseif c == "[" then
+				depth = depth + 1
+			elseif c == "]" then
+				depth = depth - 1
+				if depth == 0 then
+					return flight:sub(start, i)
+				end
+			end
+		end
+		i = i + 1
+	end
+	return nil
+end
+
+local function buildFromPage(page)
+	local flight = flightOf(page)
+	if not flight then
+		return nil, "flight не найден"
+	end
+	local arrText = itemsArray(flight)
+	if not arrText then
+		return nil, "массив items не найден"
+	end
+	local ok, arr = pcall(function()
+		return HS:JSONDecode(arrText)
+	end)
+	if not ok or type(arr) ~= "table" then
+		return nil, "items не распарсился"
+	end
+
+	-- id поля -> подпись (набор одинаковый для всего списка,
+	-- но ownFieldVariants присутствует не у каждого элемента)
+	local labels = {}
+	for _, it in ipairs(arr) do
+		if type(it) == "table" and type(it.ownFieldVariants) == "table" then
+			for _, f in ipairs(it.ownFieldVariants.fields or {}) do
+				if type(f) == "table" and f.id then
+					labels[f.id] = f.label
+				end
+			end
+		end
+	end
+	labels["field_kl3ryq"] = labels["field_kl3ryq"] or "Gem Value"
+	labels["own_a5d5eb28-c4a2-49ff-9758-fa03f968895b"] = labels["own_a5d5eb28-c4a2-49ff-9758-fa03f968895b"]
+		or "Demand"
+	labels["own_c11a6884-7e5c-437e-a9d1-0151bd80f41d"] = labels["own_c11a6884-7e5c-437e-a9d1-0151bd80f41d"]
+		or "Stability"
+
+	local byName, byTok, list, count = {}, {}, {}, 0
+	for _, it in ipairs(arr) do
+		if type(it) == "table" and type(it.name) == "string" then
+			local rv = type(it.rawValues) == "table" and it.rawValues or {}
+			local rec = {
+				name = it.name,
+				cat = it.category,
+				v = toNum(rv.value),
+				g = nil,
+				d = nil,
+				s = nil,
+			}
+			for fid, val in pairs(rv) do
+				local lab = tostring(labels[fid] or ""):lower()
+				if lab == "gem value" then
+					rec.g = toNum(val)
+				elseif lab == "demand" then
+					rec.d = tostring(val)
+				elseif lab == "stability" then
+					rec.s = tostring(val)
+				end
+			end
+			-- -2 / 0 — служебные метки сайта ("цена по запросу"), не цена
+			if rec.v and rec.v <= 0 then
+				rec.v = nil
+			end
+			if rec.g and rec.g <= 0 then
+				rec.g = nil
+			end
+			local k = key(rec.name)
+			if k then
+				-- на сайте есть дубли в разном регистре ("Chocolate Tv Man" /
+				-- "Chocolate TV Man"), у одного из них пустые цены
+				local old = byName[k]
+				if not old then
+					byName[k] = rec
+					count = count + 1
+				elseif (rec.v or rec.g) and not (old.v or old.g) then
+					byName[k] = rec
+				end
+				local tt = toks(rec.name)
+				local tk = tkey(tt)
+				local cur = byTok[tk]
+				if cur == nil then
+					byTok[tk] = rec
+				else
+					byTok[tk] = false -- неоднозначно, в поиск не идёт
+				end
+				list[#list + 1] = { k = k, t = tt, rec = byName[k] }
+			end
+		end
+	end
+	return byName, byTok, list, count
+end
+
+-- ---------------------------------------------------------------- icon map
+
+local function buildIconMap()
+	local map = {}
+	local towers = P(RS, "ModuleLoader/Configs/Config/Towers")
+	if not towers then
+		log("Config.Towers не найден")
+		return map
+	end
+	local function walk(inst, depth)
+		if depth > 3 then
+			return
+		end
+		for _, c in ipairs(inst:GetChildren()) do
+			if c:IsA("ModuleScript") then
+				local ok, d = pcall(require, c)
+				if ok and type(d) == "table" and type(d.Icon) == "string" then
+					local id = d.Icon:match("(%d+)")
+					if id then
+						map[id] = c.Name
+					end
+				end
+			elseif c:IsA("Folder") then
+				walk(c, depth + 1)
+			end
+		end
+	end
+	walk(towers, 0)
+	return map
+end
+
+-- ---------------------------------------------------------------- replica
+
+local Data, DataAt = nil, 0
+local DATA_TTL = 5
+
+local function findRemoteEvents()
+	local direct = RS:FindFirstChild("RemoteEvents")
+	if direct then
+		return direct
+	end
+	local ok, found = pcall(function()
+		return RS:FindFirstChild("RemoteEvents", true)
+	end)
+	return ok and found or nil
+end
+
+local function replicaData(force)
+	if Data and not force and (os.clock() - DataAt) < DATA_TTL then
+		return Data
+	end
+	local me = LP.UserId
+	local hit = nil
+	local ok = pcall(function()
+		for _, v in pairs(getgc(true)) do
+			if type(v) == "table" then
+				local tags, d = rawget(v, "Tags"), rawget(v, "Data")
+				if type(tags) == "table" and type(d) == "table" then
+					local uid = rawget(tags, "UserId") or rawget(tags, 1)
+					if tonumber(uid) == me and type(rawget(d, "Towers")) == "table" then
+						hit = d
+						break
+					end
+				end
+			end
+		end
+	end)
+	if ok and hit then
+		Data = hit
+	end
+	DataAt = os.clock()
+	return Data
+end
+
+-- ---------------------------------------------------------------- resolve
+
+local function iconName(card)
+	local tf = card:FindFirstChild("TroopsFrame") or card
+	for _, n in ipairs({ "TroopIcon", "Icon", "UnitIcon" }) do
+		local ic = tf:FindFirstChild(n)
+		-- в карточке трейда TroopIcon — это ImageButton, а не ImageLabel
+		if ic and (ic:IsA("ImageLabel") or ic:IsA("ImageButton")) then
+			local id = tostring(ic.Image or ""):match("(%d+)")
+			if id and DB.byIcon[id] then
+				return DB.byIcon[id]
+			end
+		end
+	end
+	return nil
+end
+
+local function cardName(card)
+	local d = replicaData()
+	local t = d and d.Towers and d.Towers[card.Name]
+	if type(t) == "table" and type(t.Name) == "string" then
+		return t.Name
+	end
+	return iconName(card)
+end
+
+-- Переименования, найденные сравнением иконок: арт совпадает на 100%
+-- (l2 ~0.001 по 32x32 RGB), а имена на сайте и в игре разные.
+-- Ключи — нормализованные имена модулей игры.
+-- ВАЖНО: DevSigned-варианты используют ту же картинку, что и обычные юниты,
+-- поэтому имя всегда приоритетнее иконки, а эта таблица — только для тех
+-- случаев, где по имени не находится вообще ничего.
+local NAME_ALIAS = {
+	["speakerspider"] = "Speaker Strider",
+	["glitchcameraman"] = "Glitch plungerman",
+	["upgradedvideotapperprototype"] = "videotaper titan",
+	["upgradedbruteprototype"] = "large prototype titan",
+}
+
+local function priceOf(name)
+	local k = key(name)
+	if not k then
+		return nil
+	end
+	local hit = DB.cache[k]
+	if hit ~= nil then
+		return hit or nil
+	end
+
+	local rec = DB.byName[k]
+	if not rec then
+		local al = NAME_ALIAS[k]
+		if al then
+			rec = DB.byName[key(al)]
+		end
+	end
+	if not rec then
+		local tt = toks(name)
+		rec = DB.byTok[tkey(tt)] or nil
+		if not rec and #tt >= 2 and #k >= 6 then
+			local last = tt[#tt]
+			local best, bestD = nil, 99
+			for _, e in ipairs(DB.list) do
+				local st = e.t
+				if #st == #tt and st[#st] == last and lev(st[1], tt[1]) <= 2 then
+					local d = lev(k, e.k)
+					if d < bestD then
+						bestD, best = d, e.rec
+					end
+				end
+			end
+			if best and bestD <= 2 then
+				rec = best
+			end
+		end
+	end
+
+	DB.cache[k] = rec or false
+	return rec
+end
+
+-- цена для карточки: сначала по имени юнита, потом по имени самого фрейма
+-- (крейты и пассы лежат в UI под своими именами)
+local function resolveRecord(card)
+	local name = cardName(card)
+	local rec = name and priceOf(name)
+	if rec then
+		return rec, name
+	end
+	return priceOf(card.Name), card.Name
+end
+
+-- ---------------------------------------------------------------- badges
+
+-- имя версионировано: старые запущенные экземпляры ищут предыдущее имя,
+-- не находят его и перестают прятать плашки (иначе карточки мигают)
+local BADGE_NAME = "__vValueBadge2"
+
+local function badgeFor(tf)
+	local b = tf:FindFirstChild(BADGE_NAME)
+	if b then
+		return b
+	end
+	b = Instance.new("TextLabel")
+	b.Name = BADGE_NAME
+	-- компактная плашка в левом верхнем углу карточки: лицо юнита не закрывает
+	b.AnchorPoint = Vector2.new(0, 0)
+	b.Position = UDim2.fromOffset(1, 1)
+	b.AutomaticSize = Enum.AutomaticSize.XY
+	b.Size = UDim2.fromOffset(0, 0)
+	b.BackgroundColor3 = Color3.fromRGB(10, 10, 12)
+	b.BackgroundTransparency = 0.15
+	b.BorderSizePixel = 0
+	b.TextScaled = false
+	b.TextSize = 10
+	b.Font = Enum.Font.GothamBold
+	b.TextColor3 = Color3.fromRGB(255, 255, 255)
+	b.TextStrokeTransparency = 0.4
+	b.ZIndex = 30
+	b.RichText = true
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 3)
+	pad.PaddingRight = UDim.new(0, 3)
+	pad.PaddingTop = UDim.new(0, 1)
+	pad.PaddingBottom = UDim.new(0, 1)
+	pad.Parent = b
+	local cor = Instance.new("UICorner")
+	cor.CornerRadius = UDim.new(0, 3)
+	cor.Parent = b
+	local edge = Instance.new("UIStroke")
+	edge.Color = Color3.fromRGB(0, 0, 0)
+	edge.Thickness = 1
+	edge.Transparency = 0.45
+	edge.Parent = b
+	b.Parent = tf
+	return b
+end
+
+-- юнита нет в прайс-листе вовсе (не путать с "есть в списке, но без цены")
+local MISSING_TEXT = '<font color="#ffb84d">?</font>'
+
+local WORTHLESS_TEXT = '<font color="#9a9aa6">нихуя не стоят</font>'
+
+-- полное число без сокращений: 184000, а не 184k
+local function full(n)
+	if not n then
+		return "—"
+	end
+	return tostring(math.floor(n))
+end
+
+local function badgeText(rec)
+	if not (rec.v or rec.g or rec.d) then
+		return WORTHLESS_TEXT
+	end
+	return string.format(
+		'<font color="#8ef58e">V %s</font>\n<font color="#8ec5ff">G %s</font>\n<font color="#ffd479">D %s</font>',
+		full(rec.v),
+		full(rec.g),
+		rec.d or "—"
+	)
+end
+
+local function applyBadge(card)
+	local tf = card:FindFirstChild("TroopsFrame") or card
+	local existing = tf:FindFirstChild(BADGE_NAME)
+	if not CFG.badges then
+		if existing then
+			existing.Visible = false
+		end
+		return false
+	end
+	local rec = resolveRecord(card)
+	if not rec then
+		-- уже стоит настоящая цена — разовый промах опознания её не затираем
+		local prev = tf:FindFirstChild(BADGE_NAME)
+		if prev and prev.Visible and prev.Text:find("V", 1, true) then
+			return false
+		end
+		-- юнита нет в прайс-листе: всё равно помечаем карточку, иначе
+		-- выглядит как будто скрипт сломался именно на ней
+		local b = badgeFor(tf)
+		if b.Text ~= MISSING_TEXT then
+			b.Text = MISSING_TEXT
+		end
+		-- тёмная плашка остаётся: серый "?" без фона на светлой карточке
+		-- не виден вообще и читается как отсутствие метки
+		b.BackgroundTransparency = 0.15
+		local st = b:FindFirstChildOfClass("UIStroke")
+		if st then
+			st.Transparency = 0.45
+		end
+		b.Visible = true
+		return false
+	end
+	local b = badgeFor(tf)
+	local txt = badgeText(rec)
+	if b.Text ~= txt then
+		b.Text = txt
+	end
+	-- три состояния должны читаться на любом фоне:
+	-- цена — плотная плашка, "в списке без цены" — мягкая, "нет в списке" — янтарь
+	local hasPrice = (rec.v or rec.g or rec.d) and true or false
+	b.BackgroundTransparency = hasPrice and 0.15 or 0.55
+	local st = b:FindFirstChildOfClass("UIStroke")
+	if st then
+		st.Transparency = hasPrice and 0.45 or 0.75
+	end
+	b.Visible = true
+	return true
+end
+
+local function scanContainer(container)
+	if not container then
+		return 0
+	end
+	local n = 0
+	for _, card in ipairs(container:GetChildren()) do
+		if card:IsA("Frame") and card.Name ~= BADGE_NAME and card:FindFirstChild("TroopsFrame") then
+			if applyBadge(card) then
+				n = n + 1
+			end
+		end
+	end
+	return n
+end
+
+-- обход всего PlayerGui: бейджи "везде" (инвентарь, трейд, превью)
+-- ScreenGui не GuiObject, поэтому в него заходим отдельно — иначе обход
+-- останавливается на первом же LayerCollector и не видит ни одного окна
+local function walkGui(inst, depth)
+	if depth > 12 then
+		return 0
+	end
+	local n = 0
+	for _, c in ipairs(inst:GetChildren()) do
+		if c:IsA("LayerCollector") then
+			n = n + walkGui(c, depth + 1)
+		elseif c:IsA("GuiObject") then
+			if
+				c:IsA("Frame")
+				and c.Name ~= BADGE_NAME
+				and c.Name ~= "TroopFrame"
+				and c:FindFirstChild("TroopsFrame")
+			then
+				if applyBadge(c) then
+					n = n + 1
+				end
+			end
+			n = n + walkGui(c, depth + 1)
+		end
+	end
+	return n
+end
+
+local function scanAll()
+	local g = pg()
+	if not g then
+		return 0
+	end
+	return walkGui(g, 0)
+end
+
+-- ---------------------------------------------------------------- trade calc
+
+local Calc = { gui = nil, frame = nil, labels = {} }
+
+local TRADE_ROOTS = {
+	"Main/Main/Trade",
+	"Main/Trade",
+}
+
+local function tradeRoot()
+	local g = pg()
+	for _, p in ipairs(TRADE_ROOTS) do
+		local t = P(g, p)
+		if t then
+			return t
+		end
+	end
+	return nil
+end
+
+local function tradeMenu()
+	local root = tradeRoot()
+	if not root then
+		return nil
+	end
+	return root:FindFirstChild("TradeMenu", true)
+end
+
+-- видим ли объект на самом деле: проверяем всю цепочку предков,
+-- потому что TradeMenu может существовать в дереве и быть скрытым
+local function isShown(inst)
+	local p = inst
+	local top = pg()
+	while p and p ~= top do
+		if p:IsA("GuiObject") then
+			if not p.Visible then
+				return false
+			end
+		elseif p:IsA("LayerCollector") then
+			if not p.Enabled then
+				return false
+			end
+		end
+		p = p.Parent
+	end
+	return true
+end
+
+local function offerItems(tm, side)
+	if not tm then
+		return nil
+	end
+	local offer = tm:FindFirstChild(side, true)
+	if not offer then
+		return nil
+	end
+	return offer:FindFirstChild("Items") or offer
+end
+
+local function gemBox(tm, side)
+	if not tm then
+		return nil
+	end
+	local box = tm:FindFirstChild(side, true)
+	if not box then
+		return nil
+	end
+	-- у своей стороны YourGems/EditableAmount/GemAmount (Frame),
+	-- у второй PlayerGems/GemAmount/GemAmount (TextLabel)
+	local edit = box:FindFirstChild("EditableAmount", true)
+	local gl = (edit or box):FindFirstChild("GemAmount", true)
+	if gl then
+		return gl
+	end
+	return box
+end
+
+local function gemOf(frame)
+	if not frame then
+		return 0
+	end
+	if frame:IsA("TextLabel") then
+		local n = tostring(frame.Text):match("^%s*([%d,]+)%s*$")
+		return n and tonumber((n:gsub(",", ""))) or 0
+	end
+	local best = 0
+	for _, d in ipairs(frame:GetDescendants()) do
+		if d:IsA("TextLabel") then
+			local n = tostring(d.Text):match("^%s*([%d,]+)%s*$")
+			if n then
+				best = math.max(best, tonumber((n:gsub(",", ""))) or 0)
+			end
+		end
+	end
+	return best
+end
+
+-- возвращает: value, gem, оценено, всего
+-- "оценено" — только предметы, у которых на сайте реально есть цена
+local function sideSum(scrolling)
+	local v, g, n, total = 0, 0, 0, 0
+	if not scrolling then
+		return v, g, n, total
+	end
+	for _, card in ipairs(scrolling:GetChildren()) do
+		if card:IsA("Frame") and card.Name ~= "TroopFrame" and card:FindFirstChild("TroopsFrame") then
+			total = total + 1
+			local rec = resolveRecord(card)
+			if rec then
+				v = v + (rec.v or 0)
+				g = g + (rec.g or 0)
+				if rec.v or rec.g then
+					n = n + 1
+				end
+			end
+		end
+	end
+	return v, g, n, total
+end
+
+local function rowLabel(parent, y, text, color)
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Position = UDim2.fromOffset(10, y)
+	l.Size = UDim2.new(1, -20, 0, 18)
+	l.Font = Enum.Font.GothamBold
+	l.TextSize = 13
+	l.TextXAlignment = Enum.TextXAlignment.Left
+	l.TextColor3 = color or Color3.fromRGB(235, 235, 240)
+	l.RichText = true
+	l.Text = text
+	l.Parent = parent
+	return l
+end
+
+local function buildCalc()
+	if Calc.gui then
+		return
+	end
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "CTD_ValueCalc"
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 60
+	gui.IgnoreGuiInset = true
+	gui.Parent = pg()
+
+	local f = Instance.new("Frame")
+	f.Name = "Panel"
+	f.Size = UDim2.fromOffset(300, 132)
+	f.Position = UDim2.new(1, -318, 0, 96)
+	f.BackgroundColor3 = Color3.fromRGB(16, 17, 21)
+	f.BackgroundTransparency = 0.06
+	f.BorderSizePixel = 0
+	f.Active = true
+	f.Parent = gui
+
+	local cor = Instance.new("UICorner")
+	cor.CornerRadius = UDim.new(0, 8)
+	cor.Parent = f
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(60, 62, 72)
+	stroke.Thickness = 1
+	stroke.Parent = f
+
+	local title = Instance.new("TextLabel")
+	title.BackgroundTransparency = 1
+	title.Position = UDim2.fromOffset(10, 6)
+	title.Size = UDim2.new(1, -20, 0, 16)
+	title.Font = Enum.Font.GothamBold
+	title.TextSize = 12
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.TextColor3 = Color3.fromRGB(150, 200, 255)
+	title.Text = "TRADE VALUE"
+	title.Parent = f
+
+	Calc.labels.you = rowLabel(f, 28, "You: —", Color3.fromRGB(140, 245, 140))
+	Calc.labels.them = rowLabel(f, 50, "Them: —", Color3.fromRGB(140, 197, 255))
+	Calc.labels.diff = rowLabel(f, 72, "Diff: —", Color3.fromRGB(255, 212, 121))
+	Calc.labels.state = rowLabel(f, 96, "", Color3.fromRGB(180, 180, 190))
+	Calc.labels.state.TextSize = 11
+
+	Calc.gui, Calc.frame = gui, f
+
+	-- AbsolutePosition у ScreenGui смещён на высоту топбара, поэтому один раз
+	-- подгоняем Y по факту: иначе панель заезжает под верхнюю панель Roblox
+	local wantY = 96
+	local dy = f.Position.Y.Offset - f.AbsolutePosition.Y
+	if math.abs(dy) > 0.5 then
+		f.Position = UDim2.new(1, -318, 0, wantY + dy)
+	end
+end
+
+local function updateCalc()
+	local tm = tradeMenu()
+	local visible = tm ~= nil and isShown(tm)
+	if not CFG.calc or not visible then
+		if Calc.frame then
+			Calc.frame.Visible = false
+		end
+		return
+	end
+	buildCalc()
+	Calc.frame.Visible = true
+
+	local yv, yg, yn, yt = sideSum(offerItems(tm, "YourItemsOffer"))
+	local tv, tg, tn, tt = sideSum(offerItems(tm, "PlayerItemsOffer"))
+	local ygems = gemOf(gemBox(tm, "YourGems"))
+	local tgems = gemOf(gemBox(tm, "PlayerGems"))
+
+	yg = yg + ygems
+	tg = tg + tgems
+
+	local dv, dg = yv - tv, yg - tg
+
+	Calc.labels.you.Text = string.format(
+		'You: <font color="#8ef58e">V %s</font> <font color="#8ec5ff">G %s</font> <font color="#8a8a96">%d/%d</font>',
+		fmt(yv),
+		fmt(yg),
+		yn,
+		yt
+	)
+	Calc.labels.them.Text = string.format(
+		'Them: <font color="#8ef58e">V %s</font> <font color="#8ec5ff">G %s</font> <font color="#8a8a96">%d/%d</font>',
+		fmt(tv),
+		fmt(tg),
+		tn,
+		tt
+	)
+	Calc.labels.diff.Text = string.format(
+		'Diff: <font color="%s">V %s</font> <font color="%s">G %s</font>',
+		dv >= 0 and "#8ef58e" or "#ff7b7b",
+		sgn(dv),
+		dg >= 0 and "#8ef58e" or "#ff7b7b",
+		sgn(dg)
+	)
+	if dv > 0 then
+		Calc.labels.state.Text = "you are overpaying"
+		Calc.labels.state.TextColor3 = Color3.fromRGB(255, 123, 123)
+	elseif dv < 0 then
+		Calc.labels.state.Text = "you are winning"
+		Calc.labels.state.TextColor3 = Color3.fromRGB(140, 245, 140)
+	else
+		Calc.labels.state.Text = "even"
+		Calc.labels.state.TextColor3 = Color3.fromRGB(180, 180, 190)
+	end
+end
+
+-- ---------------------------------------------------------------- refresh
+
+local Refreshing = false
+
+local function refresh(force)
+	if Refreshing then
+		return
+	end
+	if not force and DB.at > 0 and (os.time() - DB.at) < CFG.refreshMin * 60 then
+		return
+	end
+	Refreshing = true
+	DB.status = "загрузка..."
+	task.spawn(function()
+		local body, err = httpGet(URL)
+		if not body then
+			DB.status = "ошибка сети: " .. tostring(err)
+			Refreshing = false
+			return
+		end
+		local byName, byTok, list, count = buildFromPage(body)
+		if not byName then
+			DB.status = "ошибка парсинга: " .. tostring(byTok)
+			Refreshing = false
+			return
+		end
+		DB.byName = byName
+		DB.byTok = byTok
+		DB.list = list
+		DB.cache = {}
+		DB.count = count
+		DB.at = os.time()
+		DB.status = string.format("ok: %d предметов", count)
+		Refreshing = false
+		log(DB.status)
+	end)
+end
+
+-- быстрый проход по известным контейнерам; полный обход PlayerGui — реже
+local function fastScan()
+	local g = pg()
+	if not g then
+		return
+	end
+	scanContainer(P(g, "Main/Main/Inventory/InventoryFrame/List/ScrollingFrame"))
+	local tm = tradeMenu()
+	if tm then
+		scanContainer(offerItems(tm, "YourItemsOffer"))
+		scanContainer(offerItems(tm, "PlayerItemsOffer"))
+	end
+end
+
+-- ---------------------------------------------------------------- init
+
+DB.byIcon = buildIconMap()
+do
+	local n = 0
+	for _ in pairs(DB.byIcon) do
+		n = n + 1
+	end
+	log("иконок в базе: " .. tostring(n))
+end
+
+-- инвалидируем кеш реплики при её обновлении
+do
+	local RE = findRemoteEvents()
+	if RE then
+		for _, name in ipairs({ "ReplicaCreate", "ReplicaSet" }) do
+			local e = RE:FindFirstChild(name)
+			if e and e:IsA("RemoteEvent") then
+				e.OnClientEvent:Connect(function()
+					DataAt = 0
+				end)
+			end
+		end
+	end
+end
+
+replicaData(true)
+-- снимаем плашки прошлой версии: badgeFor переиспользует готовый инстанс,
+-- поэтому новая геометрия иначе не применится
+do
+	local g = pg()
+	if g then
+		pcall(function()
+			for _, d in ipairs(g:GetDescendants()) do
+				if d.Name == BADGE_NAME or d.Name == "__vValueBadge" then
+					d:Destroy()
+				end
+			end
+		end)
+	end
+end
+refresh(true)
+
+task.spawn(function()
+	local tick = 0
+	while not CFG.dead do
+		task.wait(0.5)
+		tick = tick + 1
+		pcall(fastScan)
+		if tick % 4 == 0 then
+			pcall(scanAll)
+		end
+		pcall(updateCalc)
+	end
+end)
+
+task.spawn(function()
+	while not CFG.dead do
+		task.wait(60)
+		pcall(refresh, false)
+	end
+end)
+
+-- API для консоли
+getgenv().CTDValues = {
+	DB = DB,
+	CFG = CFG,
+	refresh = refresh,
+	scan = scanAll,
+	price = priceOf,
+	cardName = cardName,
+	scanContainer = scanContainer,
+	sideSum = sideSum,
+	tradeMenu = tradeMenu,
+	gemOf = gemOf,
+	buildCalc = buildCalc,
+	updateCalc = updateCalc,
+	isShown = isShown,
+}
