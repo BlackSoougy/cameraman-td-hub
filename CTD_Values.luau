@@ -937,11 +937,21 @@ local function updateCalc()
 		tn,
 		tt
 	)
+	-- Diff = ты минус он. Плюс — отдаёшь больше, чем получаешь (плохо, красный),
+	-- минус — забираешь больше (хорошо, зелёный). Раньше было наоборот.
+	local diffColor = function(n)
+		if n > 0 then
+			return "#ff7b7b"
+		elseif n < 0 then
+			return "#8ef58e"
+		end
+		return "#c8c8d0"
+	end
 	Calc.labels.diff.Text = string.format(
 		'Diff: <font color="%s">V %s</font> <font color="%s">G %s</font>',
-		dv >= 0 and "#8ef58e" or "#ff7b7b",
+		diffColor(dv),
 		sgn(dv),
-		dg >= 0 and "#8ef58e" or "#ff7b7b",
+		diffColor(dg),
 		sgn(dg)
 	)
 	if dv > 0 then
