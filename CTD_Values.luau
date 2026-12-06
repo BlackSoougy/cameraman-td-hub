@@ -1214,7 +1214,7 @@ end
 
 -- Внутренние тайминги. Это не настройки: они нужны только чтобы не спамить
 -- сервер запросами и не висеть вечно в мёртвом окне.
-local HUNT_WAIT = 5 -- ждать, пока сервер реально создаст трейд
+local HUNT_WAIT = 30 -- сколько жить запросу: человек должен успеть нажать Accept
 local HUNT_EMPTY = 12 -- терпеть пустую вторую сторону
 local HUNT_BAD = 10 -- терпеть невыгодную вторую сторону
 local HUNT_GAP = 1.2 -- пауза между запросами
@@ -1234,7 +1234,43 @@ local Hunt = {
 	tried = {}, -- name -> os.time(), чтобы не долбить одного и того же
 }
 
+-- Игроки, с которыми игра РАЗРЕШАЕТ трейд прямо сейчас. Список строит сам
+-- клиент: Main/Main/TradeRequests/RequestsFrame/List/ScrollingFrame/<Name>/
+-- PlayerFrame/PossibleButtons/EnabledOptions/Trade. Стучаться к тем, кого тут
+-- нет, бессмысленно — сервер такой запрос просто не создаёт (окно-заглушка
+-- открывается локально, TradeState молчит, TradeSetCurrency возвращает false).
+local function tradeRows()
+	local out = {}
+	local g = pg()
+	if not g then
+		return out
+	end
+	local main = g:FindFirstChild("Main")
+	local inner = main and main:FindFirstChild("Main")
+	local req = inner and inner:FindFirstChild("TradeRequests")
+	local frame = req and req:FindFirstChild("RequestsFrame")
+	local list = frame and frame:FindFirstChild("List")
+	local sc = list and list:FindFirstChild("ScrollingFrame")
+	if not sc then
+		return out
+	end
+	for _, c in ipairs(sc:GetChildren()) do
+		if c:IsA("Frame") and c.Name ~= "PlayerHolder" and c:FindFirstChild("PlayerFrame") then
+			local pb = c.PlayerFrame:FindFirstChild("PossibleButtons")
+			local en = pb and pb:FindFirstChild("EnabledOptions")
+			if en and en:FindFirstChild("Trade") then
+				out[#out + 1] = c.Name
+			end
+		end
+	end
+	return out
+end
+
 local function playerNames()
+	local rows = tradeRows()
+	if #rows > 0 then
+		return rows
+	end
 	local list = {}
 	for _, p in ipairs(Players:GetPlayers()) do
 		if p ~= LP then
@@ -1405,9 +1441,13 @@ local function huntTick()
 		return
 	end
 
-	-- окно закрыто: можно стучаться к следующему
+	-- окно закрыто (или вообще не открылось), но запрос уже улетел. Держим его
+	-- HUNT_WAIT: иначе следующий уйдёт через секунду, а человек физически не
+	-- успевает заметить приглашение и нажать Accept.
 	if Hunt.state == "requesting" then
-		-- запрос не удался, окно уже закрылось
+		if (os.clock() - Hunt.stateAt) < HUNT_WAIT then
+			return
+		end
 		Hunt.state = "done"
 		Hunt.target = nil
 	end
