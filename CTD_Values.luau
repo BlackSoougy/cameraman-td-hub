@@ -67,6 +67,7 @@ local CFG = {
 	minValue = 0,      -- минимальный плюс в Value
 	minGems = 0,       -- минимальный плюс в гемах
 	strictUnknown = false, -- true = не принимать, если есть юнит вне прайс-листа
+	verifyStrict = true, -- сверять окно с состоянием с сервера перед каждым действием
 	autoDecline = false, -- true = снимать готовность, если оферта просела
 	-- охота: сам шлёт запросы и собирает свою половину
 	hunt = false,
@@ -1311,6 +1312,19 @@ local function addToOffer(card)
 	return false, "no path"
 end
 
+-- Items приходит и массивом, и словарём по uuid: #table на словаре даёт 0,
+-- поэтому считаем через pairs
+local function tableCount(t)
+	if type(t) ~= "table" then
+		return 0
+	end
+	local n = 0
+	for _ in pairs(t) do
+		n = n + 1
+	end
+	return n
+end
+
 local function countItems(sc)
 	local n = 0
 	if not sc then
@@ -1341,6 +1355,10 @@ end
 local function huntTick()
 	if not CFG.hunt then
 		Hunt.state = "idle"
+		return
+	end
+	if DB.count == 0 or DB.at == 0 then
+		Hunt.state = "no prices"
 		return
 	end
 
@@ -1624,6 +1642,14 @@ local function autoTick()
 		return
 	end
 
+	-- Цены — основа решения. С пустым прайсом любая оферта выглядит выгодной,
+	-- поэтому без загруженного списка не торгуем вообще.
+	if DB.count == 0 or DB.at == 0 then
+		Auto.decision = "no prices"
+		Auto.msg = "price list not loaded"
+		return
+	end
+
 	local yv, yg, yn, yt, yunk = sideSum(offerItems(tm, "YourItemsOffer"))
 	local tv, tg, tn, tt, tunk = sideSum(offerItems(tm, "PlayerItemsOffer"))
 
@@ -1640,6 +1666,20 @@ local function autoTick()
 	local diffG = tgems - ygems
 
 	local good, _dv, _dg, pct, why = evaluate(yourV, theirV, ygems, tgems)
+
+	-- Сверка: сервер и окно обязаны говорить одно и то же. Если расходятся,
+	-- значит окно показывает не то, что реально в трейде (так уже было:
+	-- карточки есть, а на сервере Items пустой). Верить нельзя — ждём.
+	local guiY = countItems(offerItems(tm, "YourItemsOffer"))
+	local guiT = countItems(offerItems(tm, "PlayerItemsOffer"))
+	local stY = tableCount(me.Items)
+	local stT = tableCount(them and them.Items)
+	Auto.guiY, Auto.guiT, Auto.stY, Auto.stT = guiY, guiT, stY, stT
+	if CFG.verifyStrict and (guiY ~= stY or guiT ~= stT) then
+		Auto.decision = "desync"
+		Auto.msg = string.format("gui %d/%d vs state %d/%d", guiY, guiT, stY, stT)
+		return
+	end
 
 	Auto.diffV, Auto.diffG, Auto.pct = diffV, diffG, pct
 	Auto.diff = diffV
@@ -1670,7 +1710,8 @@ local function autoTick()
 		return
 	end
 
-	if good and CFG.strictUnknown and (yunk > 0 or tunk > 0) then
+	-- охота всегда блокирует юниты вне прайс-листа: их цена не проверена
+	if good and (CFG.strictUnknown or CFG.hunt) and (yunk > 0 or tunk > 0) then
 		good = false
 		why = why .. " (unknown units)"
 	end
@@ -1751,9 +1792,19 @@ local function autoTick()
 	end
 
 	if st.State == "CONFIRM" then
-		-- оферта залочена: пересчитывать нечего, решение уже принято
+		-- Финальная сверка. Оферта залочена, но подтверждать вслепую нельзя:
+		-- если плюс не сходится — отказываемся, а не жмём Confirm.
+		if not good then
+			Auto.decision = "decline"
+			Auto.msg = "final check: " .. why
+			if dec and not CFG.dryRun then
+				pressButton(dec)
+				Auto.acts = Auto.acts + 1
+			end
+			return
+		end
 		Auto.decision = "confirm"
-		Auto.msg = "offer locked"
+		Auto.msg = "offer locked, " .. why
 		if me.Confirmed then
 			Auto.msg = "waiting for them"
 			return
@@ -1923,6 +1974,7 @@ getgenv().CTDValues = {
 	hunt = Hunt,
 	huntTick = huntTick,
 	valueCap = valueCap,
+	tableCount = tableCount,
 	trimToTarget = trimToTarget,
 	offerOnce = offerOnce,
 	auto = Auto,

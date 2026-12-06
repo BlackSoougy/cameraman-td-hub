@@ -159,6 +159,24 @@ Two behaviours worth knowing:
   return `false`. The hunter therefore waits on the state stream and gives up
   after `huntWait` seconds instead of sitting in a phantom window.
 
+### Checks before every action
+
+Nothing is accepted on faith. In order:
+
+1. **Price list loaded.** With `DB.count == 0` the bot refuses to trade at all —
+   an empty price list would make any offer look profitable.
+2. **Window matches the server.** The number of cards in each half of the window
+   is compared with the item count in `TradeState`. They disagree → the window is
+   showing something the server does not have (this happened for real: cards on
+   screen, `Items = {}` on the server) → wait, do not press. Toggle **Strict
+   Verify** off only if it reports `desync` while the offers visibly match.
+3. **No unknown units.** While hunting, a unit missing from the price list blocks
+   the trade outright — its value cannot be checked, so it cannot be trusted on
+   either side.
+4. **Final re-check at `CONFIRM`.** The offer is locked at that point, but the
+   profit is recomputed one last time. If it no longer clears the threshold the
+   bot presses Decline instead of Confirm.
+
 ### What is verified and what is not
 
 Confirmed live: the request call, the request cap, target selection, the whole

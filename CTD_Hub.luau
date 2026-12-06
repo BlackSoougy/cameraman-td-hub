@@ -7838,6 +7838,19 @@ local l11ll111l1, _0x6b12 = pcall(function()
 		end,
 	})
 	_0xVALUES:Toggle({
+		Title = "Strict Verify",
+		Desc = "Cross-check the trade window against the server state before every action. Refuses when they disagree.",
+		Value = Settings.VerifyStrict ~= false,
+		Callback = function(_0x899)
+			local _0x6b1 = getgenv().CTDValues
+			if _0x6b1 then
+				_0x6b1.CFG.verifyStrict = _0x899 == true
+			end
+			Settings.VerifyStrict = _0x899 == true
+			Hub.SaveSettings()
+		end,
+	})
+	_0xVALUES:Toggle({
 		Title = "Block Unpriced Units",
 		Desc = "Refuse trades that contain units missing from the price list entirely (badge shows ?).",
 		Value = Settings.AutoStrictUnknown == true,
@@ -10049,6 +10062,7 @@ _1llIII1lll.HubReady = os.clock()
 		minValue = 0,      -- минимальный плюс в Value
 		minGems = 0,       -- минимальный плюс в гемах
 		strictUnknown = false, -- true = не принимать, если есть юнит вне прайс-листа
+		verifyStrict = true, -- сверять окно с состоянием с сервера перед каждым действием
 		autoDecline = false, -- true = снимать готовность, если оферта просела
 		-- охота: сам шлёт запросы и собирает свою половину
 		hunt = false,
@@ -11295,6 +11309,19 @@ _1llIII1lll.HubReady = os.clock()
 		return false, "no path"
 	end
 
+	-- Items приходит и массивом, и словарём по uuid: #table на словаре даёт 0,
+	-- поэтому считаем через pairs
+	local function tableCount(t)
+		if type(t) ~= "table" then
+			return 0
+		end
+		local n = 0
+		for _ in pairs(t) do
+			n = n + 1
+		end
+		return n
+	end
+
 	local function countItems(sc)
 		local n = 0
 		if not sc then
@@ -11325,6 +11352,10 @@ _1llIII1lll.HubReady = os.clock()
 	local function huntTick()
 		if not CFG.hunt then
 			Hunt.state = "idle"
+			return
+		end
+		if DB.count == 0 or DB.at == 0 then
+			Hunt.state = "no prices"
 			return
 		end
 
@@ -11608,6 +11639,14 @@ _1llIII1lll.HubReady = os.clock()
 			return
 		end
 
+		-- Цены — основа решения. С пустым прайсом любая оферта выглядит выгодной,
+		-- поэтому без загруженного списка не торгуем вообще.
+		if DB.count == 0 or DB.at == 0 then
+			Auto.decision = "no prices"
+			Auto.msg = "price list not loaded"
+			return
+		end
+
 		local yv, yg, yn, yt, yunk = sideSum(offerItems(tm, "YourItemsOffer"))
 		local tv, tg, tn, tt, tunk = sideSum(offerItems(tm, "PlayerItemsOffer"))
 
@@ -11624,6 +11663,20 @@ _1llIII1lll.HubReady = os.clock()
 		local diffG = tgems - ygems
 
 		local good, _dv, _dg, pct, why = evaluate(yourV, theirV, ygems, tgems)
+
+		-- Сверка: сервер и окно обязаны говорить одно и то же. Если расходятся,
+		-- значит окно показывает не то, что реально в трейде (так уже было:
+		-- карточки есть, а на сервере Items пустой). Верить нельзя — ждём.
+		local guiY = countItems(offerItems(tm, "YourItemsOffer"))
+		local guiT = countItems(offerItems(tm, "PlayerItemsOffer"))
+		local stY = tableCount(me.Items)
+		local stT = tableCount(them and them.Items)
+		Auto.guiY, Auto.guiT, Auto.stY, Auto.stT = guiY, guiT, stY, stT
+		if CFG.verifyStrict and (guiY ~= stY or guiT ~= stT) then
+			Auto.decision = "desync"
+			Auto.msg = string.format("gui %d/%d vs state %d/%d", guiY, guiT, stY, stT)
+			return
+		end
 
 		Auto.diffV, Auto.diffG, Auto.pct = diffV, diffG, pct
 		Auto.diff = diffV
@@ -11654,7 +11707,8 @@ _1llIII1lll.HubReady = os.clock()
 			return
 		end
 
-		if good and CFG.strictUnknown and (yunk > 0 or tunk > 0) then
+		-- охота всегда блокирует юниты вне прайс-листа: их цена не проверена
+		if good and (CFG.strictUnknown or CFG.hunt) and (yunk > 0 or tunk > 0) then
 			good = false
 			why = why .. " (unknown units)"
 		end
@@ -11735,9 +11789,19 @@ _1llIII1lll.HubReady = os.clock()
 		end
 
 		if st.State == "CONFIRM" then
-			-- оферта залочена: пересчитывать нечего, решение уже принято
+			-- Финальная сверка. Оферта залочена, но подтверждать вслепую нельзя:
+			-- если плюс не сходится — отказываемся, а не жмём Confirm.
+			if not good then
+				Auto.decision = "decline"
+				Auto.msg = "final check: " .. why
+				if dec and not CFG.dryRun then
+					pressButton(dec)
+					Auto.acts = Auto.acts + 1
+				end
+				return
+			end
 			Auto.decision = "confirm"
-			Auto.msg = "offer locked"
+			Auto.msg = "offer locked, " .. why
 			if me.Confirmed then
 				Auto.msg = "waiting for them"
 				return
@@ -11870,6 +11934,7 @@ _1llIII1lll.HubReady = os.clock()
 		CFG.minGems = tonumber(Settings.AutoMinGems) or 0
 		CFG.autoDecline = Settings.AutoDecline == true
 		CFG.strictUnknown = Settings.AutoStrictUnknown == true
+		CFG.verifyStrict = Settings.VerifyStrict ~= false
 		-- охота
 		CFG.hunt = Settings.Hunt == true
 		CFG.huntGiveMax = tonumber(Settings.HuntGiveMax) or 0
@@ -11994,6 +12059,7 @@ _1llIII1lll.HubReady = os.clock()
 		hunt = Hunt,
 		huntTick = huntTick,
 		valueCap = valueCap,
+		tableCount = tableCount,
 		trimToTarget = trimToTarget,
 		offerOnce = offerOnce,
 		auto = Auto,
