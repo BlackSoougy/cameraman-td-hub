@@ -54,6 +54,7 @@ local DB = {
 	-- сколько Value стоит один гем (медиана по сайту), 0 — ещё не посчитано
 	gemRate = 0,
 	gemRateN = 0,
+	rows = 0,
 }
 
 local CFG = {
@@ -67,6 +68,7 @@ local CFG = {
 	gemRate = 0,       -- 0 = брать медиану с сайта
 	strictUnknown = false, -- true = не принимать, если есть юнит вне прайс-листа
 	autoDecline = false, -- true = снимать готовность, если оферта просела
+	countGems = true,  -- false = вообще не учитывать гемы в решении
 }
 
 local function log(msg)
@@ -331,8 +333,10 @@ local function buildFromPage(page)
 		or "Stability"
 
 	local byName, byTok, list, count = {}, {}, {}, 0
+	local rows = 0
 	for _, it in ipairs(arr) do
 		if type(it) == "table" and type(it.name) == "string" then
+			rows = rows + 1
 			local rv = type(it.rawValues) == "table" and it.rawValues or {}
 			local rec = {
 				name = it.name,
@@ -382,7 +386,10 @@ local function buildFromPage(page)
 			end
 		end
 	end
-	return byName, byTok, list, count
+	-- rows — сколько строк на сайте, count — сколько уникальных имён.
+	-- Расхождение не ошибка: на сайте лежит сам "Gems" без цены (это валюта,
+	-- а не предмет) и дубль "Chocolate Tv Man" / "Chocolate TV Man".
+	return byName, byTok, list, count, rows
 end
 
 -- ---------------------------------------------------------------- icon map
@@ -1180,7 +1187,12 @@ local function autoTick()
 	local ygems = tonumber(me.CurrencyToGive) or gemOf(gemBox(tm, "YourGems"))
 	local tgems = tonumber(them and them.CurrencyToGive) or gemOf(gemBox(tm, "PlayerGems"))
 
+	-- официального курса гема у сайта нет, поэтому по умолчанию берём
+	-- выведенную медиану; выключенный счёт гемов = гемы вообще не влияют
 	local rate = (CFG.gemRate and CFG.gemRate > 0) and CFG.gemRate or (DB.gemRate or 0)
+	if not CFG.countGems then
+		rate = 0
+	end
 	local yourV = yv + ygems * rate
 	local theirV = tv + tgems * rate
 	local diff = theirV - yourV
@@ -1286,7 +1298,7 @@ local function refresh(force)
 			Refreshing = false
 			return
 		end
-		local byName, byTok, list, count = buildFromPage(body)
+		local byName, byTok, list, count, rows = buildFromPage(body)
 		if not byName then
 			DB.status = "ошибка парсинга: " .. tostring(byTok)
 			Refreshing = false
@@ -1297,11 +1309,14 @@ local function refresh(force)
 		DB.list = list
 		DB.cache = {}
 		DB.count = count
+		DB.rows = rows
 		DB.at = os.time()
 
-		-- курс гема: у сайта для предмета есть и Value, и Gem Value, значит
-		-- отношение Value/Gem — это сколько Value стоит один гем.
-		-- Оно плавает (1.13 у топов, 3.75 у дешёвых), берём медиану.
+		-- Курс гема. Официального курса у сайта НЕТ: запись "Gems" в списке
+		-- пустая (ни Value, ни Gem Value), то есть гемы там просто валюта.
+		-- Число ниже — выведенное: для каждого предмета сайт сам называет и
+		-- Value, и Gem Value, значит их отношение и есть подразумеваемый курс.
+		-- Он плавает (1.13 у топов, 3.75 у дешёвых), берём медиану.
 		do
 			local rs = {}
 			for _, e in ipairs(list) do
@@ -1317,7 +1332,7 @@ local function refresh(force)
 			end
 		end
 
-		DB.status = string.format("ok: %d предметов", count)
+		DB.status = string.format("ok: %d из %d строк", count, rows)
 		Refreshing = false
 		log(DB.status)
 	end)

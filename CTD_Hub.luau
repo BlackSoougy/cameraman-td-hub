@@ -7777,10 +7777,23 @@ local l11ll111l1, _0x6b12 = pcall(function()
 			Hub.SaveSettings()
 		end,
 	})
+	_0xVALUES:Toggle({
+		Title = "Count Gems",
+		Desc = "Include the gems in the offer when scoring the trade. Off = unit values only.",
+		Value = Settings.AutoCountGems ~= false,
+		Callback = function(_0x892)
+			local _0x6b1 = getgenv().CTDValues
+			if _0x6b1 then
+				_0x6b1.CFG.countGems = _0x892 == true
+			end
+			Settings.AutoCountGems = _0x892 == true
+			Hub.SaveSettings()
+		end,
+	})
 	_0xVALUES:Input({
 		Title = "Gem Rate (Value per gem)",
-		Desc = "How much Value one gem counts as. 0 = take the site median (shown in Price List).",
-		Placeholder = "1.81",
+		Desc = "The site publishes no gem rate, so this is derived from its own Value/Gem column. 0 = median.",
+		Placeholder = "1.79",
 		Value = tostring(Settings.AutoGemRate or 0),
 		Callback = function(_0x88f)
 			local _n = tonumber((tostring(_0x88f or "0"):gsub("[^%d%.%-]", ""))) or 0
@@ -9922,6 +9935,7 @@ _1llIII1lll.HubReady = os.clock()
 		-- сколько Value стоит один гем (медиана по сайту), 0 — ещё не посчитано
 		gemRate = 0,
 		gemRateN = 0,
+		rows = 0,
 	}
 
 	local CFG = {
@@ -9935,6 +9949,7 @@ _1llIII1lll.HubReady = os.clock()
 		gemRate = 0,       -- 0 = брать медиану с сайта
 		strictUnknown = false, -- true = не принимать, если есть юнит вне прайс-листа
 		autoDecline = false, -- true = снимать готовность, если оферта просела
+		countGems = true,  -- false = вообще не учитывать гемы в решении
 	}
 
 	local function log(msg)
@@ -10199,8 +10214,10 @@ _1llIII1lll.HubReady = os.clock()
 			or "Stability"
 
 		local byName, byTok, list, count = {}, {}, {}, 0
+		local rows = 0
 		for _, it in ipairs(arr) do
 			if type(it) == "table" and type(it.name) == "string" then
+				rows = rows + 1
 				local rv = type(it.rawValues) == "table" and it.rawValues or {}
 				local rec = {
 					name = it.name,
@@ -10250,7 +10267,10 @@ _1llIII1lll.HubReady = os.clock()
 				end
 			end
 		end
-		return byName, byTok, list, count
+		-- rows — сколько строк на сайте, count — сколько уникальных имён.
+		-- Расхождение не ошибка: на сайте лежит сам "Gems" без цены (это валюта,
+		-- а не предмет) и дубль "Chocolate Tv Man" / "Chocolate TV Man".
+		return byName, byTok, list, count, rows
 	end
 
 	-- ---------------------------------------------------------------- icon map
@@ -11050,7 +11070,12 @@ _1llIII1lll.HubReady = os.clock()
 		local ygems = tonumber(me.CurrencyToGive) or gemOf(gemBox(tm, "YourGems"))
 		local tgems = tonumber(them and them.CurrencyToGive) or gemOf(gemBox(tm, "PlayerGems"))
 
+		-- официального курса гема у сайта нет, поэтому по умолчанию берём
+		-- выведенную медиану; выключенный счёт гемов = гемы вообще не влияют
 		local rate = (CFG.gemRate and CFG.gemRate > 0) and CFG.gemRate or (DB.gemRate or 0)
+		if not CFG.countGems then
+			rate = 0
+		end
 		local yourV = yv + ygems * rate
 		local theirV = tv + tgems * rate
 		local diff = theirV - yourV
@@ -11156,7 +11181,7 @@ _1llIII1lll.HubReady = os.clock()
 				Refreshing = false
 				return
 			end
-			local byName, byTok, list, count = buildFromPage(body)
+			local byName, byTok, list, count, rows = buildFromPage(body)
 			if not byName then
 				DB.status = "ошибка парсинга: " .. tostring(byTok)
 				Refreshing = false
@@ -11167,11 +11192,14 @@ _1llIII1lll.HubReady = os.clock()
 			DB.list = list
 			DB.cache = {}
 			DB.count = count
+			DB.rows = rows
 			DB.at = os.time()
 
-			-- курс гема: у сайта для предмета есть и Value, и Gem Value, значит
-			-- отношение Value/Gem — это сколько Value стоит один гем.
-			-- Оно плавает (1.13 у топов, 3.75 у дешёвых), берём медиану.
+			-- Курс гема. Официального курса у сайта НЕТ: запись "Gems" в списке
+			-- пустая (ни Value, ни Gem Value), то есть гемы там просто валюта.
+			-- Число ниже — выведенное: для каждого предмета сайт сам называет и
+			-- Value, и Gem Value, значит их отношение и есть подразумеваемый курс.
+			-- Он плавает (1.13 у топов, 3.75 у дешёвых), берём медиану.
 			do
 				local rs = {}
 				for _, e in ipairs(list) do
@@ -11187,7 +11215,7 @@ _1llIII1lll.HubReady = os.clock()
 				end
 			end
 
-			DB.status = string.format("ok: %d предметов", count)
+			DB.status = string.format("ok: %d из %d строк", count, rows)
 			Refreshing = false
 			log(DB.status)
 		end)
@@ -11261,6 +11289,7 @@ _1llIII1lll.HubReady = os.clock()
 		CFG.minProfit = tonumber(Settings.AutoMinProfit) or 0
 		CFG.autoDecline = Settings.AutoDecline == true
 		CFG.strictUnknown = Settings.AutoStrictUnknown == true
+		CFG.countGems = Settings.AutoCountGems ~= false
 		CFG.gemRate = tonumber(Settings.AutoGemRate) or 0
 	end
 	refresh(true)
@@ -11298,7 +11327,7 @@ _1llIII1lll.HubReady = os.clock()
 
 		-- строка состояния для вкладки Values
 		local function statusLine()
-			local bits = { tostring(DB.status), "items " .. tostring(DB.count) }
+			local bits = { tostring(DB.status) }
 			if DB.lastBadges then
 				bits[#bits + 1] = "badges " .. tostring(DB.lastBadges)
 			end

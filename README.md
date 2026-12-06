@@ -20,6 +20,15 @@ Prices are scraped from the value list page. There is no JSON API — the items
 live in the Next.js RSC payload, so the hub parses that directly. The list
 refreshes on load and every 15 minutes.
 
+The site shows **92 rows**, and the hub reports `91 из 92 строк` on purpose.
+The two missing rows are not bugs in the parser:
+
+- one row is `Gems` itself — category `Gems`, `rawValues: {}`, no image. It is
+  the currency listed as an item, with no price of its own;
+- one row is a case-duplicate: `Chocolate Tv Man` (Value 65) and
+  `Chocolate TV Man` (empty). They collapse to the same key, and the priced one
+  wins.
+
 Every unit card in inventories and trades gets a small badge in its top-left
 corner:
 
@@ -58,8 +67,9 @@ that state it decides and reports without touching a button.
 - **Min Profit (Value)** — accept only if `received − given >= this`. `0` means
   any trade that is not a loss.
 - **Gem Rate (Value per gem)** — how much Value one gem counts as. `0` takes the
-  site median, computed from every item that has both a Value and a Gem Value.
-  Right now that is ~1.79 and it is printed in the Price List line.
+  derived median from the site's own Value/Gem column (~1.79, printed in the
+  Price List line). See *Gems* below — there is no published rate.
+- **Count Gems** — score the gems in the offer or ignore them entirely.
 - **Decline When Worse** — if the offer drops below the threshold after you
   already pressed Accept, un-ready it.
 - **Block Unpriced Units** — refuse trades containing units that are missing
@@ -69,10 +79,27 @@ that state it decides and reports without touching a button.
 
 Gems are a real currency in the trade, not a UI decoration: the server sends
 `CurrencyToGive` per side in `TradeState`, and the game exposes
-`RemoteFunction.TradeSetCurrency`. They are counted, but **not 1:1** — one gem
-is worth about 1.79 Value, and the rate is not flat across the list (3.75 for
-Turkey Crate, 1.13 for Overcharged Titan Speakerman), so the median is used.
-Counting gems as raw Value would overvalue every offer by ~80%.
+`RemoteFunction.TradeSetCurrency`.
+
+**The site publishes no gem rate.** Its own `Gems` entry is an empty catalog
+row — no Value, no Gem Value, no image — so there is nothing official to read.
+What the site does give is a `Gem Value` column: what each item costs in gems.
+Dividing that item's Value by its Gem Value gives an *implied* rate, and it is
+not flat:
+
+| item | Value | Gems | implied |
+|---|---|---|---|
+| Turkey Crate | 75 | 20 | 3.75 |
+| Prototype Duo | 300 | 100 | 3.00 |
+| Chaos cameraman | 7000 | 3800 | 1.84 |
+| Overcharged Titan Speakerman | 22000 | 19500 | 1.13 |
+
+The hub uses the **median of those 42 ratios (~1.79)** as a default and says so
+in the Price List line (`gem=1.79V`). It is a derived number, not a published
+one — override it with whatever you actually get for gems, or turn
+**Count Gems** off and score unit values only.
+
+Counting gems 1:1 with Value would overvalue every offer by roughly 80%.
 
 ### The trade protocol
 
