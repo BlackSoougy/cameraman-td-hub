@@ -60,46 +60,51 @@ testing without the hub's automation.
 
 ## Auto trader
 
-Accepts a trade only when your net result is at or above a threshold, and
-refuses everything else. Off by default, and `Live` is off by default too — in
-that state it decides and reports without touching a button.
+Accepts a trade only when your profit clears a threshold, and refuses everything
+else. Off by default, and `Live` is off by default too — in that state it
+decides and reports without touching a button.
 
-- **Min Profit (Value)** — accept only if `received − given >= this`. `0` means
-  any trade that is not a loss.
-- **Gem Rate (Value per gem)** — how much Value one gem counts as. `0` takes the
-  derived median from the site's own Value/Gem column (~1.79, printed in the
-  Price List line). See *Gems* below — there is no published rate.
-- **Count Gems** — score the gems in the offer or ignore them entirely.
+**Require** picks which number has to clear its minimum. Exactly one mode runs,
+so there is no ambiguity about what wins:
+
+| mode | accepts when |
+|---|---|
+| `Percent` | `(received − given) / given * 100 >= Min Profit %` |
+| `Value` | `received − given >= Min Profit Value` |
+| `Gems` | `gems received − gems given >= Min Profit Gems` |
+| `Value + Gems` | both of the above |
+
+- **Min Profit %** — `+20` means you must receive 20% more Value than you hand
+  over. Giving nothing and receiving a unit counts as infinitely good, not as a
+  division by zero.
+- **Min Profit Value** — flat Value you must be up by. `0` refuses only actual
+  losses.
+- **Min Profit Gems** — flat gem amount. Used by `Gems` and `Value + Gems`.
 - **Decline When Worse** — if the offer drops below the threshold after you
   already pressed Accept, un-ready it.
-- **Block Unpriced Units** — refuse trades containing units that are missing
-  from the price list entirely (badge shows `?`).
+- **Block Unpriced Units** — refuse trades containing units missing from the
+  price list entirely (badge shows `?`).
 
-### Gems
+### More profit is never rejected
 
-Gems are a real currency in the trade, not a UI decoration: the server sends
-`CurrencyToGive` per side in `TradeState`, and the game exposes
-`RemoteFunction.TradeSetCurrency`.
+Every mode compares with `>=` against a diff computed as `received − given`, so
+a larger profit can only move a trade toward acceptance. That property is
+tested, not assumed: the decision lives in a pure `evaluate(yourV, theirV,
+yourG, theirG, cfg)` function, exported on `getgenv().CTDValues`, and a sweep of
+~30 000 combinations across seven threshold settings reports zero cases where an
+accepted offer is rejected after the profit grows.
 
-**The site publishes no gem rate.** Its own `Gems` entry is an empty catalog
-row — no Value, no Gem Value, no image — so there is nothing official to read.
-What the site does give is a `Gem Value` column: what each item costs in gems.
-Dividing that item's Value by its Gem Value gives an *implied* rate, and it is
-not flat:
+### Gems have no rate
 
-| item | Value | Gems | implied |
-|---|---|---|---|
-| Turkey Crate | 75 | 20 | 3.75 |
-| Prototype Duo | 300 | 100 | 3.00 |
-| Chaos cameraman | 7000 | 3800 | 1.84 |
-| Overcharged Titan Speakerman | 22000 | 19500 | 1.13 |
+The site does not publish a gem rate. Its `Gems` entry is an empty catalog row —
+no Value, no Gem Value, no image — so there is nothing to convert with. The hub
+therefore **never converts gems into Value**. They are compared as their own
+number, in gem units, and only in the modes that ask for it.
 
-The hub uses the **median of those 42 ratios (~1.79)** as a default and says so
-in the Price List line (`gem=1.79V`). It is a derived number, not a published
-one — override it with whatever you actually get for gems, or turn
-**Count Gems** off and score unit values only.
-
-Counting gems 1:1 with Value would overvalue every offer by roughly 80%.
+If you want to know what a gem is roughly worth, the site's `Gem Value` column
+implies it — divide an item's Value by its Gem Value — but that ratio swings from
+1.13 (Overcharged Titan Speakerman) to 3.75 (Turkey Crate), so it is a spread,
+not a rate. That is exactly why the hub does not bake it in.
 
 ### The trade protocol
 

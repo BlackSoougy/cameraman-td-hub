@@ -7762,45 +7762,64 @@ local l11ll111l1, _0x6b12 = pcall(function()
 			Hub.SaveSettings()
 		end,
 	})
+	_0xVALUES:Dropdown({
+		Title = "Require",
+		Desc = "Which number has to reach the minimum. Gems have no rate on the site, so they are never converted.",
+		Values = { "Percent", "Value", "Gems", "Value + Gems" },
+		Value = ({ pct = "Percent", val = "Value", gem = "Gems", both = "Value + Gems" })[Settings.AutoMode or "pct"],
+		Multi = false,
+		Callback = function(_0x893)
+			local _map = { Percent = "pct", Value = "val", Gems = "gem", ["Value + Gems"] = "both" }
+			local _k = _map[tostring(_0x893)] or "pct"
+			Settings.AutoMode = _k
+			local _0x6b1 = getgenv().CTDValues
+			if _0x6b1 then
+				_0x6b1.CFG.mode = _k
+			end
+			Hub.SaveSettings()
+		end,
+	})
 	_0xVALUES:Input({
-		Title = "Min Profit (Value)",
-		Desc = "Accept only if received minus given is at least this. 0 = any trade that is not a loss.",
+		Title = "Min Profit %",
+		Desc = "Percent of what you give. +20 means you must receive 20% more Value than you hand over.",
 		Placeholder = "0",
-		Value = tostring(Settings.AutoMinProfit or 0),
+		Value = tostring(Settings.AutoMinPercent or 0),
 		Callback = function(_0x88e)
-			local _n = tonumber((tostring(_0x88e or "0"):gsub("[^%d%-]", ""))) or 0
-			Settings.AutoMinProfit = _n
+			local _n = tonumber((tostring(_0x88e or "0"):gsub("[^%d%.%-]", ""))) or 0
+			Settings.AutoMinPercent = _n
 			local _0x6b1 = getgenv().CTDValues
 			if _0x6b1 then
-				_0x6b1.CFG.minProfit = _n
+				_0x6b1.CFG.minPercent = _n
 			end
-			Hub.SaveSettings()
-		end,
-	})
-	_0xVALUES:Toggle({
-		Title = "Count Gems",
-		Desc = "Include the gems in the offer when scoring the trade. Off = unit values only.",
-		Value = Settings.AutoCountGems ~= false,
-		Callback = function(_0x892)
-			local _0x6b1 = getgenv().CTDValues
-			if _0x6b1 then
-				_0x6b1.CFG.countGems = _0x892 == true
-			end
-			Settings.AutoCountGems = _0x892 == true
 			Hub.SaveSettings()
 		end,
 	})
 	_0xVALUES:Input({
-		Title = "Gem Rate (Value per gem)",
-		Desc = "The site publishes no gem rate, so this is derived from its own Value/Gem column. 0 = median.",
-		Placeholder = "1.79",
-		Value = tostring(Settings.AutoGemRate or 0),
+		Title = "Min Profit Value",
+		Desc = "Flat Value you must be up by. 0 = only refuse trades that lose you Value.",
+		Placeholder = "0",
+		Value = tostring(Settings.AutoMinValue or 0),
 		Callback = function(_0x88f)
-			local _n = tonumber((tostring(_0x88f or "0"):gsub("[^%d%.%-]", ""))) or 0
-			Settings.AutoGemRate = _n
+			local _n = tonumber((tostring(_0x88f or "0"):gsub("[^%d%-]", ""))) or 0
+			Settings.AutoMinValue = _n
 			local _0x6b1 = getgenv().CTDValues
 			if _0x6b1 then
-				_0x6b1.CFG.gemRate = _n
+				_0x6b1.CFG.minValue = _n
+			end
+			Hub.SaveSettings()
+		end,
+	})
+	_0xVALUES:Input({
+		Title = "Min Profit Gems",
+		Desc = "Flat gem amount you must be up by. Only used by the Gems and Value + Gems modes.",
+		Placeholder = "0",
+		Value = tostring(Settings.AutoMinGems or 0),
+		Callback = function(_0x890)
+			local _n = tonumber((tostring(_0x890 or "0"):gsub("[^%d%-]", ""))) or 0
+			Settings.AutoMinGems = _n
+			local _0x6b1 = getgenv().CTDValues
+			if _0x6b1 then
+				_0x6b1.CFG.minGems = _n
 			end
 			Hub.SaveSettings()
 		end,
@@ -9932,9 +9951,6 @@ _1llIII1lll.HubReady = os.clock()
 		count = 0,
 		at = 0,
 		status = "не загружено",
-		-- сколько Value стоит один гем (медиана по сайту), 0 — ещё не посчитано
-		gemRate = 0,
-		gemRateN = 0,
 		rows = 0,
 	}
 
@@ -9945,11 +9961,13 @@ _1llIII1lll.HubReady = os.clock()
 		-- ---- авто-трейдер
 		auto = false,      -- по умолчанию выключен: жмёт кнопки в живом окне
 		dryRun = true,     -- true = только решать и писать, не нажимать
-		minProfit = 0,     -- минимальный плюс в Value, при котором принимаем
-		gemRate = 0,       -- 0 = брать медиану с сайта
+		-- порог: mode = "pct" | "val" | "gem" | "both"
+		mode = "pct",
+		minPercent = 0,    -- минимальный плюс в процентах от отдаваемого Value
+		minValue = 0,      -- минимальный плюс в Value
+		minGems = 0,       -- минимальный плюс в гемах
 		strictUnknown = false, -- true = не принимать, если есть юнит вне прайс-листа
 		autoDecline = false, -- true = снимать готовность, если оферта просела
-		countGems = true,  -- false = вообще не учитывать гемы в решении
 	}
 
 	local function log(msg)
@@ -10622,9 +10640,11 @@ _1llIII1lll.HubReady = os.clock()
 		decision = "off",
 		msg = "",
 		diff = 0,
+		diffV = 0,
+		diffG = 0,
+		pct = 0,
 		yourV = 0,
 		theirV = 0,
-		rate = 0,
 		accepted = false,
 		lastPrint = nil,
 		hasAccept = false,
@@ -10917,11 +10937,15 @@ _1llIII1lll.HubReady = os.clock()
 				elseif Auto.decision == "decline" then
 					col = "#ff7b7b"
 				end
+				-- проценты и оба плюса рядом: видно, по какому числу принято
+				local pctTxt = (Auto.pct == math.huge) and "inf%" or string.format("%+.1f%%", Auto.pct or 0)
 				Calc.labels.auto.Text = string.format(
-					'Auto: <font color="%s">%s</font> <font color="#8a8a96">%s</font>',
+					'Auto: <font color="%s">%s</font>  <font color="#c8c8d0">%s</font>  <font color="#8a8a96">V%s G%s</font>',
 					col,
 					tostring(Auto.decision),
-					tostring(Auto.msg)
+					pctTxt,
+					sgn(math.floor(Auto.diffV or 0)),
+					sgn(math.floor(Auto.diffG or 0))
 				)
 			end
 		end
@@ -11027,6 +11051,57 @@ _1llIII1lll.HubReady = os.clock()
 		end
 	end
 
+	-- Чистое решение: только числа, без ГУИ и без состояния. Вынесено отдельно,
+	-- чтобы его можно было прогнать на тысячах комбинаций и убедиться, что рост
+	-- плюса НИКОГДА не отворачивает приём.
+	local function pctText(v)
+		if v == math.huge then
+			return "inf%"
+		end
+		return string.format("%.1f%%", v)
+	end
+
+	local function evaluate(yourV, theirV, yourG, theirG, cfg)
+		cfg = cfg or CFG
+		local diffV = theirV - yourV
+		local diffG = theirG - yourG
+
+		-- процент от отдаваемого. Отдаёшь ноль и получаешь юнит — это самый
+		-- выгодный обмен, а не деление на ноль
+		local pct
+		if yourV > 0 then
+			pct = diffV / yourV * 100
+		elseif theirV > 0 then
+			pct = math.huge
+		else
+			pct = 0
+		end
+
+		local mode = cfg.mode or "pct"
+		local needPct = cfg.minPercent or 0
+		local needVal = cfg.minValue or 0
+		local needGem = cfg.minGems or 0
+		local good, why
+
+		-- везде сравнение "плюс не меньше порога": больше плюс — тем ближе приём
+		if mode == "pct" then
+			good = pct >= needPct
+			why = pctText(pct) .. " vs " .. pctText(needPct)
+		elseif mode == "val" then
+			good = diffV >= needVal
+			why = "V " .. sgn(math.floor(diffV)) .. " vs " .. sgn(math.floor(needVal))
+		elseif mode == "gem" then
+			good = diffG >= needGem
+			why = "G " .. sgn(math.floor(diffG)) .. " vs " .. sgn(math.floor(needGem))
+		else
+			good = diffV >= needVal and diffG >= needGem
+			why = "V " .. sgn(math.floor(diffV)) .. "/" .. sgn(math.floor(needVal))
+				.. " G " .. sgn(math.floor(diffG)) .. "/" .. sgn(math.floor(needGem))
+		end
+
+		return good, diffV, diffG, pct, why
+	end
+
 	local function autoTick()
 		if not CFG.auto then
 			Auto.decision = "off"
@@ -11070,17 +11145,19 @@ _1llIII1lll.HubReady = os.clock()
 		local ygems = tonumber(me.CurrencyToGive) or gemOf(gemBox(tm, "YourGems"))
 		local tgems = tonumber(them and them.CurrencyToGive) or gemOf(gemBox(tm, "PlayerGems"))
 
-		-- официального курса гема у сайта нет, поэтому по умолчанию берём
-		-- выведенную медиану; выключенный счёт гемов = гемы вообще не влияют
-		local rate = (CFG.gemRate and CFG.gemRate > 0) and CFG.gemRate or (DB.gemRate or 0)
-		if not CFG.countGems then
-			rate = 0
-		end
-		local yourV = yv + ygems * rate
-		local theirV = tv + tgems * rate
-		local diff = theirV - yourV
+		-- Курса гема не существует (сайт держит "Gems" пустой записью), поэтому
+		-- никаких пересчётов: Value считается только по юнитам, гемы — отдельным
+		-- числом. Плюс всегда "получил минус отдал", и проверка всегда ">=", так
+		-- что больший плюс физически не может быть отвергнут.
+		local yourV, theirV = yv, tv
+		local diffV = theirV - yourV
+		local diffG = tgems - ygems
 
-		Auto.diff, Auto.yourV, Auto.theirV, Auto.rate = diff, yourV, theirV, rate
+		local good, _dv, _dg, pct, why = evaluate(yourV, theirV, ygems, tgems)
+
+		Auto.diffV, Auto.diffG, Auto.pct = diffV, diffG, pct
+		Auto.diff = diffV
+		Auto.yourV, Auto.theirV = yourV, theirV
 		Auto.ygems, Auto.tgems = ygems, tgems
 		Auto.yunk, Auto.tunk = yunk, tunk
 		Auto.phase = st.State
@@ -11095,16 +11172,22 @@ _1llIII1lll.HubReady = os.clock()
 			return
 		end
 
-		local need = CFG.minProfit or 0
-		local good = diff >= need
+		-- пустая оферта: жать нечего, сервер всё равно ответит EMPTY_TRADE
+		if yt == 0 and tt == 0 and ygems == 0 and tgems == 0 then
+			Auto.decision = "empty"
+			Auto.msg = ""
+			return
+		end
+
 		if good and CFG.strictUnknown and (yunk > 0 or tunk > 0) then
 			good = false
+			why = why .. " (unknown units)"
 		end
 
 		if st.State == "OPEN" then
 			if not good then
 				Auto.decision = "decline"
-				Auto.msg = string.format("diff %s < %s", sgn(math.floor(diff)), sgn(math.floor(need)))
+				Auto.msg = why
 				-- оферта просела уже после нажатия: снимаем готовность
 				if me.Accepted and CFG.autoDecline and dec and not CFG.dryRun then
 					pressButton(dec)
@@ -11115,7 +11198,7 @@ _1llIII1lll.HubReady = os.clock()
 			end
 
 			Auto.decision = "accept"
-			Auto.msg = string.format("diff %s >= %s", sgn(math.floor(diff)), sgn(math.floor(need)))
+			Auto.msg = why
 
 			if me.Accepted then
 				Auto.accepted = true
@@ -11195,26 +11278,6 @@ _1llIII1lll.HubReady = os.clock()
 			DB.rows = rows
 			DB.at = os.time()
 
-			-- Курс гема. Официального курса у сайта НЕТ: запись "Gems" в списке
-			-- пустая (ни Value, ни Gem Value), то есть гемы там просто валюта.
-			-- Число ниже — выведенное: для каждого предмета сайт сам называет и
-			-- Value, и Gem Value, значит их отношение и есть подразумеваемый курс.
-			-- Он плавает (1.13 у топов, 3.75 у дешёвых), берём медиану.
-			do
-				local rs = {}
-				for _, e in ipairs(list) do
-					local v, g = e.rec.v, e.rec.g
-					if v and g and v > 0 and g > 0 then
-						rs[#rs + 1] = v / g
-					end
-				end
-				table.sort(rs)
-				if #rs > 0 then
-					DB.gemRate = rs[math.floor((#rs + 1) / 2)]
-					DB.gemRateN = #rs
-				end
-			end
-
 			DB.status = string.format("ok: %d из %d строк", count, rows)
 			Refreshing = false
 			log(DB.status)
@@ -11286,11 +11349,12 @@ _1llIII1lll.HubReady = os.clock()
 		-- авто-трейдер: по умолчанию выключен и всегда сначала вхолостую
 		CFG.auto = Settings.AutoTrader == true
 		CFG.dryRun = Settings.AutoLive ~= true
-		CFG.minProfit = tonumber(Settings.AutoMinProfit) or 0
+		CFG.mode = tostring(Settings.AutoMode or "pct")
+		CFG.minPercent = tonumber(Settings.AutoMinPercent) or 0
+		CFG.minValue = tonumber(Settings.AutoMinValue) or 0
+		CFG.minGems = tonumber(Settings.AutoMinGems) or 0
 		CFG.autoDecline = Settings.AutoDecline == true
 		CFG.strictUnknown = Settings.AutoStrictUnknown == true
-		CFG.countGems = Settings.AutoCountGems ~= false
-		CFG.gemRate = tonumber(Settings.AutoGemRate) or 0
 	end
 	refresh(true)
 
@@ -11331,9 +11395,6 @@ _1llIII1lll.HubReady = os.clock()
 			if DB.lastBadges then
 				bits[#bits + 1] = "badges " .. tostring(DB.lastBadges)
 			end
-			if DB.gemRate and DB.gemRate > 0 then
-				bits[#bits + 1] = string.format("gem=%.2fV", DB.gemRate)
-			end
 			return table.concat(bits, "  |  ")
 		end
 
@@ -11362,11 +11423,12 @@ _1llIII1lll.HubReady = os.clock()
 						end
 						if CFG.auto then
 							desc = desc .. string.format(
-								"\nAuto %s: %s  (diff %s, gem rate %.2f)",
+								"\nAuto %s: %s  |  mode %s, V %s, G %s",
 								tostring(Auto.decision),
 								tostring(Auto.msg),
-								sgn(math.floor(Auto.diff or 0)),
-								tonumber(Auto.rate) or 0
+								tostring(CFG.mode),
+								sgn(math.floor(Auto.diffV or 0)),
+								sgn(math.floor(Auto.diffG or 0))
 							)
 						end
 						w.ValuesLookup:SetDesc(desc)
@@ -11391,6 +11453,7 @@ _1llIII1lll.HubReady = os.clock()
 		updateCalc = updateCalc,
 		isShown = isShown,
 		autoTick = autoTick,
+		evaluate = evaluate,
 		auto = Auto,
 		offerItems = offerItems,
 		gemBox = gemBox,
