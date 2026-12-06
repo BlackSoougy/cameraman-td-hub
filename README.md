@@ -48,3 +48,53 @@ found by comparing the icons themselves and are listed in `NAME_ALIAS`.
 
 `CTD_Values.luau` is the same value engine as a standalone script, useful for
 testing without the hub's automation.
+
+## Auto trader
+
+Accepts a trade only when your net result is at or above a threshold, and
+refuses everything else. Off by default, and `Live` is off by default too — in
+that state it decides and reports without touching a button.
+
+- **Min Profit (Value)** — accept only if `received − given >= this`. `0` means
+  any trade that is not a loss.
+- **Gem Rate (Value per gem)** — how much Value one gem counts as. `0` takes the
+  site median, computed from every item that has both a Value and a Gem Value.
+  Right now that is ~1.79 and it is printed in the Price List line.
+- **Decline When Worse** — if the offer drops below the threshold after you
+  already pressed Accept, un-ready it.
+- **Block Unpriced Units** — refuse trades containing units that are missing
+  from the price list entirely (badge shows `?`).
+
+### Gems
+
+Gems are a real currency in the trade, not a UI decoration: the server sends
+`CurrencyToGive` per side in `TradeState`, and the game exposes
+`RemoteFunction.TradeSetCurrency`. They are counted, but **not 1:1** — one gem
+is worth about 1.79 Value, and the rate is not flat across the list (3.75 for
+Turkey Crate, 1.13 for Overcharged Titan Speakerman), so the median is used.
+Counting gems as raw Value would overvalue every offer by ~80%.
+
+### The trade protocol
+
+The button is a single control whose caption changes, so timing matters:
+
+1. `Accept` — sets `Accepted=true`, caption becomes `Confirm`.
+2. Both sides accepted — the server moves `State` to `CONFIRM`.
+3. `Confirm` — sets `Confirmed=true`, `Deadline` is set and a 5 s countdown
+   runs (`TradeCountdown`, "This trade is completing!").
+4. Countdown ends — `State` becomes `PROCESSING` ("Saving trade...").
+
+Pressing the same phase twice un-readies you and the trade falls apart, so the
+auto trader drives off `TradeState` (authoritative: `State`, `Accepted`,
+`Confirmed`, `CurrencyToGive`, `Deadline`, `Locked`, `Cancelled`, and reasons
+like `STALE_OFFER` / `EMPTY_TRADE`), not off pixels or a timer. The GUI is used
+for one thing only: firing the button.
+
+Two quirks worth knowing:
+
+- The button has two `Activated` connections; firing them both at once
+  (`firesignal`) loses the real handler in the debounce. They are fired one at a
+  time with a small gap.
+- When the offer changes after you accepted, the game pops "The offer changed.
+  Review it before confirming again." The server also resets `Accepted`, so the
+  bot simply re-evaluates and re-accepts — no need to touch that dialog.

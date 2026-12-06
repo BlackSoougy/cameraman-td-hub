@@ -7735,6 +7735,89 @@ local l11ll111l1, _0x6b12 = pcall(function()
 			Hub.SaveSettings()
 		end,
 	})
+	_0xVALUES:Section({ Title = "Auto Trader" })
+	_0xVALUES:Toggle({
+		Title = "Auto Trader",
+		Desc = "Accept a trade only when your net result (received minus given) is at or above Min Profit.",
+		Value = Settings.AutoTrader == true,
+		Callback = function(_0x88c)
+			local _0x6b1 = getgenv().CTDValues
+			if _0x6b1 then
+				_0x6b1.CFG.auto = _0x88c == true
+			end
+			Settings.AutoTrader = _0x88c == true
+			Hub.SaveSettings()
+		end,
+	})
+	_0xVALUES:Toggle({
+		Title = "Live (press buttons)",
+		Desc = "Off = only decide and log. On = really press Accept and then Confirm.",
+		Value = Settings.AutoLive == true,
+		Callback = function(_0x88d)
+			local _0x6b1 = getgenv().CTDValues
+			if _0x6b1 then
+				_0x6b1.CFG.dryRun = _0x88d ~= true
+			end
+			Settings.AutoLive = _0x88d == true
+			Hub.SaveSettings()
+		end,
+	})
+	_0xVALUES:Input({
+		Title = "Min Profit (Value)",
+		Desc = "Accept only if received minus given is at least this. 0 = any trade that is not a loss.",
+		Placeholder = "0",
+		Value = tostring(Settings.AutoMinProfit or 0),
+		Callback = function(_0x88e)
+			local _n = tonumber((tostring(_0x88e or "0"):gsub("[^%d%-]", ""))) or 0
+			Settings.AutoMinProfit = _n
+			local _0x6b1 = getgenv().CTDValues
+			if _0x6b1 then
+				_0x6b1.CFG.minProfit = _n
+			end
+			Hub.SaveSettings()
+		end,
+	})
+	_0xVALUES:Input({
+		Title = "Gem Rate (Value per gem)",
+		Desc = "How much Value one gem counts as. 0 = take the site median (shown in Price List).",
+		Placeholder = "1.81",
+		Value = tostring(Settings.AutoGemRate or 0),
+		Callback = function(_0x88f)
+			local _n = tonumber((tostring(_0x88f or "0"):gsub("[^%d%.%-]", ""))) or 0
+			Settings.AutoGemRate = _n
+			local _0x6b1 = getgenv().CTDValues
+			if _0x6b1 then
+				_0x6b1.CFG.gemRate = _n
+			end
+			Hub.SaveSettings()
+		end,
+	})
+	_0xVALUES:Toggle({
+		Title = "Decline When Worse",
+		Desc = "If the offer drops below Min Profit after you already pressed Accept, un-ready it.",
+		Value = Settings.AutoDecline == true,
+		Callback = function(_0x890)
+			local _0x6b1 = getgenv().CTDValues
+			if _0x6b1 then
+				_0x6b1.CFG.autoDecline = _0x890 == true
+			end
+			Settings.AutoDecline = _0x890 == true
+			Hub.SaveSettings()
+		end,
+	})
+	_0xVALUES:Toggle({
+		Title = "Block Unpriced Units",
+		Desc = "Refuse trades that contain units missing from the price list entirely (badge shows ?).",
+		Value = Settings.AutoStrictUnknown == true,
+		Callback = function(_0x891)
+			local _0x6b1 = getgenv().CTDValues
+			if _0x6b1 then
+				_0x6b1.CFG.strictUnknown = _0x891 == true
+			end
+			Settings.AutoStrictUnknown = _0x891 == true
+			Hub.SaveSettings()
+		end,
+	})
 	_0xVALUES:Button({
 		Title = "Rescan Cards Now",
 		Icon = "search",
@@ -9814,6 +9897,9 @@ _1llIII1lll.HubReady = os.clock()
 			old.CFG.dead = true
 			old.CFG.badges = false
 			old.CFG.calc = false
+			-- иначе старый экземпляр успевает нажать кнопку в трейде
+			old.CFG.auto = false
+			old.CFG.dryRun = true
 			local pgui = LP:FindFirstChild("PlayerGui")
 			local og = pgui and pgui:FindFirstChild("CTD_ValueCalc")
 			if og then
@@ -9833,12 +9919,22 @@ _1llIII1lll.HubReady = os.clock()
 		count = 0,
 		at = 0,
 		status = "не загружено",
+		-- сколько Value стоит один гем (медиана по сайту), 0 — ещё не посчитано
+		gemRate = 0,
+		gemRateN = 0,
 	}
 
 	local CFG = {
 		badges = true,
 		calc = true,
 		refreshMin = 15,
+		-- ---- авто-трейдер
+		auto = false,      -- по умолчанию выключен: жмёт кнопки в живом окне
+		dryRun = true,     -- true = только решать и писать, не нажимать
+		minProfit = 0,     -- минимальный плюс в Value, при котором принимаем
+		gemRate = 0,       -- 0 = брать медиану с сайта
+		strictUnknown = false, -- true = не принимать, если есть юнит вне прайс-листа
+		autoDecline = false, -- true = снимать готовность, если оферта просела
 	}
 
 	local function log(msg)
@@ -10500,6 +10596,24 @@ _1llIII1lll.HubReady = os.clock()
 
 	local Calc = { gui = nil, frame = nil, labels = {} }
 
+	-- состояние авто-трейдера объявлено здесь, а не рядом с логикой:
+	-- updateCalc читает его ниже, и локальная переменная должна быть уже в области
+	local Auto = {
+		decision = "off",
+		msg = "",
+		diff = 0,
+		yourV = 0,
+		theirV = 0,
+		rate = 0,
+		accepted = false,
+		lastPrint = nil,
+		hasAccept = false,
+		hasDecline = false,
+		yunk = 0,
+		tunk = 0,
+		acts = 0,
+	}
+
 	local TRADE_ROOTS = {
 		"Main/Main/Trade",
 		"Main/Trade",
@@ -10593,12 +10707,14 @@ _1llIII1lll.HubReady = os.clock()
 		return best
 	end
 
-	-- возвращает: value, gem, оценено, всего
+	-- возвращает: value, gem, оценено, всего, неизвестных
 	-- "оценено" — только предметы, у которых на сайте реально есть цена
+	-- "неизвестных" — юниты, которых в прайс-листе нет вовсе (плашка "?");
+	-- их нельзя считать нулём, поэтому авто-трейдер их отдельно проверяет
 	local function sideSum(scrolling)
-		local v, g, n, total = 0, 0, 0, 0
+		local v, g, n, total, unk = 0, 0, 0, 0, 0
 		if not scrolling then
-			return v, g, n, total
+			return v, g, n, total, unk
 		end
 		for _, card in ipairs(scrolling:GetChildren()) do
 			if card:IsA("Frame") and card.Name ~= "TroopFrame" and card:FindFirstChild("TroopsFrame") then
@@ -10610,10 +10726,12 @@ _1llIII1lll.HubReady = os.clock()
 					if rec.v or rec.g then
 						n = n + 1
 					end
+				else
+					unk = unk + 1
 				end
 			end
 		end
-		return v, g, n, total
+		return v, g, n, total, unk
 	end
 
 	local function rowLabel(parent, y, text, color)
@@ -10644,7 +10762,7 @@ _1llIII1lll.HubReady = os.clock()
 
 		local f = Instance.new("Frame")
 		f.Name = "Panel"
-		f.Size = UDim2.fromOffset(300, 132)
+		f.Size = UDim2.fromOffset(300, 162)
 		f.Position = UDim2.new(1, -318, 0, 96)
 		f.BackgroundColor3 = Color3.fromRGB(16, 17, 21)
 		f.BackgroundTransparency = 0.06
@@ -10677,6 +10795,18 @@ _1llIII1lll.HubReady = os.clock()
 		Calc.labels.state = rowLabel(f, 96, "", Color3.fromRGB(180, 180, 190))
 		Calc.labels.state.TextSize = 11
 
+		-- строка авто-трейдера: что он решил и на каком числе
+		local sep = Instance.new("Frame")
+		sep.BackgroundColor3 = Color3.fromRGB(60, 62, 72)
+		sep.BackgroundTransparency = 0.4
+		sep.BorderSizePixel = 0
+		sep.Position = UDim2.fromOffset(10, 118)
+		sep.Size = UDim2.new(1, -20, 0, 1)
+		sep.Parent = f
+
+		Calc.labels.auto = rowLabel(f, 124, "Auto: off", Color3.fromRGB(200, 160, 255))
+		Calc.labels.auto.TextSize = 11
+
 		Calc.gui, Calc.frame = gui, f
 
 		-- AbsolutePosition у ScreenGui смещён на высоту топбара, поэтому один раз
@@ -10691,7 +10821,9 @@ _1llIII1lll.HubReady = os.clock()
 	local function updateCalc()
 		local tm = tradeMenu()
 		local visible = tm ~= nil and isShown(tm)
-		if not CFG.calc or not visible then
+		-- панель нужна и тогда, когда включён только авто-трейдер:
+		-- иначе он жмёт кнопки вообще без индикации
+		if not (CFG.calc or CFG.auto) or not visible then
 			if Calc.frame then
 				Calc.frame.Visible = false
 			end
@@ -10753,6 +10885,255 @@ _1llIII1lll.HubReady = os.clock()
 			Calc.labels.state.Text = "even"
 			Calc.labels.state.TextColor3 = Color3.fromRGB(180, 180, 190)
 		end
+
+		-- итог авто-трейдера: решение + число, по которому он его принял
+		if Calc.labels.auto then
+			if not CFG.auto then
+				Calc.labels.auto.Text = '<font color="#8a8a96">Auto: off</font>'
+			else
+				local col = "#8a8a96"
+				if Auto.decision == "accept" or Auto.decision == "confirm" then
+					col = "#8ef58e"
+				elseif Auto.decision == "decline" then
+					col = "#ff7b7b"
+				end
+				Calc.labels.auto.Text = string.format(
+					'Auto: <font color="%s">%s</font> <font color="#8a8a96">%s</font>',
+					col,
+					tostring(Auto.decision),
+					tostring(Auto.msg)
+				)
+			end
+		end
+	end
+
+	-- ---------------------------------------------------------------- auto trader
+	-- Принимает трейд только если итог (получаю минус отдаю) не ниже порога.
+	--
+	-- Как реально устроен трейд (проверено на живом обмене между аккаунтами):
+	--   кнопка одна, но подпись меняется: Accept -> Confirm
+	--   1) жмёшь Accept   -> Accepted=true, кнопка становится Confirm
+	--   2) оба нажали     -> сервер переводит State в "CONFIRM"
+	--   3) жмёшь Confirm  -> Confirmed=true, Deadline=+5с, идёт отсчёт
+	--   4) отсчёт вышел   -> State="PROCESSING" ("Saving trade...")
+	-- Поэтому жать надо строго по состоянию: повторное нажатие в той же фазе
+	-- снимает готовность, и трейд отваливается.
+	--
+	-- Авторитетные данные — TradeState с сервера: State/Accepted/Confirmed/
+	-- CurrencyToGive (гемы)/Deadline/Locked/Cancelled. ГУИ нужен только чтобы
+	-- нажать кнопку, поэтому суммы берём из состояния, а не из карточек.
+
+	local NET = RS:FindFirstChild("ModuleLoader")
+		and RS.ModuleLoader:FindFirstChild("Shared")
+		and RS.ModuleLoader.Shared:FindFirstChild("Network")
+
+	local function tradeRemote(name)
+		local f = NET and NET:FindFirstChild("RemoteEvent")
+		local e = f and f:FindFirstChild(name)
+		if e and e:IsA("RemoteEvent") then
+			return e
+		end
+		return nil
+	end
+
+	-- какой из Player1/Player2 — я
+	local function sideOf(p, name)
+		if p.Player1 and p.Player1.Player == name then
+			return p.Player1, p.Player2
+		end
+		return p.Player2, p.Player1
+	end
+
+	-- firesignal жмёт все соединения разом, и рабочий обработчик теряется
+	-- в дебаунсе (на кнопке их два, второй и переключает). Жмём по одному.
+	local function pressButton(btn)
+		if not btn then
+			return false
+		end
+		local fired = false
+		if type(getconnections) == "function" then
+			local okc, conns = pcall(getconnections, btn.Activated)
+			if okc and type(conns) == "table" then
+				for _, c in ipairs(conns) do
+					pcall(function()
+						c:Fire()
+					end)
+					fired = true
+					task.wait(0.12)
+				end
+			end
+		end
+		if not fired then
+			pcall(function()
+				firesignal(btn.Activated)
+			end)
+			fired = true
+		end
+		return fired
+	end
+
+	-- TradeActions — сосед TradeMenu внутри TradeFrame, а не его потомок
+	local function tradeButtons(tm)
+		local actions = tm and tm.Parent and tm.Parent:FindFirstChild("TradeActions")
+		if not actions then
+			return nil, nil
+		end
+		return actions:FindFirstChild("Accept"), actions:FindFirstChild("Decline")
+	end
+
+	local function btnLabel(btn)
+		local l = btn and btn:FindFirstChildOfClass("TextLabel")
+		return l and tostring(l.Text) or ""
+	end
+
+	-- поток состояний: единственный источник правды о фазе трейда
+	do
+		-- перезагрузка скрипта не должна оставлять старые подключения:
+		-- иначе каждый запуск добавляет ещё один слушатель
+		local prev = getgenv().CTD_StateConn
+		if prev then
+			pcall(function()
+				prev:Disconnect()
+			end)
+		end
+		local e = tradeRemote("TradeState")
+		if e then
+			getgenv().CTD_StateConn = e.OnClientEvent:Connect(function(p)
+				if type(p) == "table" then
+					Auto.state = p
+					Auto.stateAt = os.clock()
+				end
+			end)
+		end
+	end
+
+	local function autoTick()
+		if not CFG.auto then
+			Auto.decision = "off"
+			Auto.msg = ""
+			Auto.accepted = false
+			return
+		end
+
+		local tm = tradeMenu()
+		if not tm or not isShown(tm) then
+			Auto.decision = "no trade"
+			Auto.msg = ""
+			Auto.accepted = false
+			Auto.state = nil
+			return
+		end
+
+		local st = Auto.state
+		if not st then
+			Auto.decision = "waiting"
+			Auto.msg = "no state"
+			return
+		end
+		if st.Cancelled then
+			Auto.decision = "cancelled"
+			Auto.msg = ""
+			return
+		end
+
+		local me, them = sideOf(st, LP.Name)
+		if not me then
+			Auto.decision = "?"
+			Auto.msg = "side not found"
+			return
+		end
+
+		local yv, yg, yn, yt, yunk = sideSum(offerItems(tm, "YourItemsOffer"))
+		local tv, tg, tn, tt, tunk = sideSum(offerItems(tm, "PlayerItemsOffer"))
+
+		-- гемы берём из состояния: текстбокс можно не заметить, сервер знает точно
+		local ygems = tonumber(me.CurrencyToGive) or gemOf(gemBox(tm, "YourGems"))
+		local tgems = tonumber(them and them.CurrencyToGive) or gemOf(gemBox(tm, "PlayerGems"))
+
+		local rate = (CFG.gemRate and CFG.gemRate > 0) and CFG.gemRate or (DB.gemRate or 0)
+		local yourV = yv + ygems * rate
+		local theirV = tv + tgems * rate
+		local diff = theirV - yourV
+
+		Auto.diff, Auto.yourV, Auto.theirV, Auto.rate = diff, yourV, theirV, rate
+		Auto.ygems, Auto.tgems = ygems, tgems
+		Auto.yunk, Auto.tunk = yunk, tunk
+		Auto.phase = st.State
+
+		local acc, dec = tradeButtons(tm)
+		Auto.hasAccept, Auto.hasDecline = acc ~= nil, dec ~= nil
+
+		-- залочено или сохраняется — не трогаем вообще ничего
+		if st.Locked or st.State == "PROCESSING" then
+			Auto.decision = "locked"
+			Auto.msg = tostring(st.State)
+			return
+		end
+
+		local need = CFG.minProfit or 0
+		local good = diff >= need
+		if good and CFG.strictUnknown and (yunk > 0 or tunk > 0) then
+			good = false
+		end
+
+		if st.State == "OPEN" then
+			if not good then
+				Auto.decision = "decline"
+				Auto.msg = string.format("diff %s < %s", sgn(math.floor(diff)), sgn(math.floor(need)))
+				-- оферта просела уже после нажатия: снимаем готовность
+				if me.Accepted and CFG.autoDecline and dec and not CFG.dryRun then
+					pressButton(dec)
+					Auto.acts = Auto.acts + 1
+				end
+				Auto.accepted = false
+				return
+			end
+
+			Auto.decision = "accept"
+			Auto.msg = string.format("diff %s >= %s", sgn(math.floor(diff)), sgn(math.floor(need)))
+
+			if me.Accepted then
+				Auto.accepted = true
+				Auto.msg = Auto.msg .. " (ready)"
+				return
+			end
+			if btnLabel(acc) ~= "Accept" then
+				Auto.msg = Auto.msg .. " btn=" .. btnLabel(acc)
+				return
+			end
+			if CFG.dryRun then
+				Auto.msg = Auto.msg .. " (dry)"
+				return
+			end
+			pressButton(acc)
+			Auto.acts = Auto.acts + 1
+			Auto.accepted = true
+			return
+		end
+
+		if st.State == "CONFIRM" then
+			-- оферта залочена: пересчитывать нечего, решение уже принято
+			Auto.decision = "confirm"
+			Auto.msg = "offer locked"
+			if me.Confirmed then
+				Auto.msg = "waiting for them"
+				return
+			end
+			if btnLabel(acc) ~= "Confirm" then
+				Auto.msg = Auto.msg .. " btn=" .. btnLabel(acc)
+				return
+			end
+			if CFG.dryRun then
+				Auto.msg = Auto.msg .. " (dry)"
+				return
+			end
+			pressButton(acc)
+			Auto.acts = Auto.acts + 1
+			return
+		end
+
+		Auto.decision = "phase"
+		Auto.msg = tostring(st.State)
 	end
 
 	-- ---------------------------------------------------------------- refresh
@@ -10787,6 +11168,25 @@ _1llIII1lll.HubReady = os.clock()
 			DB.cache = {}
 			DB.count = count
 			DB.at = os.time()
+
+			-- курс гема: у сайта для предмета есть и Value, и Gem Value, значит
+			-- отношение Value/Gem — это сколько Value стоит один гем.
+			-- Оно плавает (1.13 у топов, 3.75 у дешёвых), берём медиану.
+			do
+				local rs = {}
+				for _, e in ipairs(list) do
+					local v, g = e.rec.v, e.rec.g
+					if v and g and v > 0 and g > 0 then
+						rs[#rs + 1] = v / g
+					end
+				end
+				table.sort(rs)
+				if #rs > 0 then
+					DB.gemRate = rs[math.floor((#rs + 1) / 2)]
+					DB.gemRateN = #rs
+				end
+			end
+
 			DB.status = string.format("ok: %d предметов", count)
 			Refreshing = false
 			log(DB.status)
@@ -10848,11 +11248,20 @@ _1llIII1lll.HubReady = os.clock()
 			end)
 		end
 	end
-	if Settings and Settings.ValueBadges == false then
-		CFG.badges = false
-	end
-	if Settings and Settings.ValueCalc == false then
-		CFG.calc = false
+	if Settings then
+		if Settings.ValueBadges == false then
+			CFG.badges = false
+		end
+		if Settings.ValueCalc == false then
+			CFG.calc = false
+		end
+		-- авто-трейдер: по умолчанию выключен и всегда сначала вхолостую
+		CFG.auto = Settings.AutoTrader == true
+		CFG.dryRun = Settings.AutoLive ~= true
+		CFG.minProfit = tonumber(Settings.AutoMinProfit) or 0
+		CFG.autoDecline = Settings.AutoDecline == true
+		CFG.strictUnknown = Settings.AutoStrictUnknown == true
+		CFG.gemRate = tonumber(Settings.AutoGemRate) or 0
 	end
 	refresh(true)
 
@@ -10876,12 +11285,25 @@ _1llIII1lll.HubReady = os.clock()
 		end
 	end)
 
+	-- авто-трейдер тикает чаще плашек: партнёр меняет оферту быстро
+	task.spawn(function()
+		while not CFG.dead do
+			task.wait(0.35)
+			if CFG.auto and not CFG.dead then
+				pcall(autoTick)
+			end
+		end
+	end)
+
 
 		-- строка состояния для вкладки Values
 		local function statusLine()
 			local bits = { tostring(DB.status), "items " .. tostring(DB.count) }
 			if DB.lastBadges then
 				bits[#bits + 1] = "badges " .. tostring(DB.lastBadges)
+			end
+			if DB.gemRate and DB.gemRate > 0 then
+				bits[#bits + 1] = string.format("gem=%.2fV", DB.gemRate)
 			end
 			return table.concat(bits, "  |  ")
 		end
@@ -10898,16 +11320,27 @@ _1llIII1lll.HubReady = os.clock()
 				if w and w.ValuesLookup then
 					pcall(function()
 						local tm = tradeMenu()
+						local desc
 						if tm and isShown(tm) then
 							local yv, yg, yn, yt = sideSum(offerItems(tm, "YourItemsOffer"))
 							local tv, tg, tn, tt = sideSum(offerItems(tm, "PlayerItemsOffer"))
-							w.ValuesLookup:SetDesc(string.format(
+							desc = string.format(
 								"Trade: you V %s G %s (%d/%d)  |  them V %s G %s (%d/%d)",
 								fmt(yv), fmt(yg), yn, yt, fmt(tv), fmt(tg), tn, tt
-							))
+							)
 						else
-							w.ValuesLookup:SetDesc("Inventory/trade cards priced: " .. tostring(DB.lastBadges or 0))
+							desc = "Inventory/trade cards priced: " .. tostring(DB.lastBadges or 0)
 						end
+						if CFG.auto then
+							desc = desc .. string.format(
+								"\nAuto %s: %s  (diff %s, gem rate %.2f)",
+								tostring(Auto.decision),
+								tostring(Auto.msg),
+								sgn(math.floor(Auto.diff or 0)),
+								tonumber(Auto.rate) or 0
+							)
+						end
+						w.ValuesLookup:SetDesc(desc)
 					end)
 				end
 			end
@@ -10928,5 +11361,12 @@ _1llIII1lll.HubReady = os.clock()
 		buildCalc = buildCalc,
 		updateCalc = updateCalc,
 		isShown = isShown,
+		autoTick = autoTick,
+		auto = Auto,
+		offerItems = offerItems,
+		gemBox = gemBox,
+		pressButton = pressButton,
+		tradeButtons = tradeButtons,
+		sideOf = sideOf,
 	}
 end)()
