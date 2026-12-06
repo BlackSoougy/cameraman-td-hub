@@ -523,7 +523,7 @@ local I18N = {
 		["Remove Visual Method"] = "Способ удаления эффектов",
 		["Requests go out non-stop while Auto Trader is on. Shows what it is doing right now."] = "Запросы идут без остановки, пока включён Авто-трейдер. Показывает, что он делает сейчас.",
 		["Require"] = "Требовать",
-		["Restarts the hub so every label is rebuilt in the chosen language."] = "Перезапускает хаб, чтобы все подписи собрались на выбранном языке.",
+		["Saves your choice. Re-execute the hub so every label is rebuilt in that language."] = "Сохраняет выбор. Перезапусти хаб, чтобы все подписи собрались на этом языке.",
 		["Rescan Cards Now"] = "Пересканировать карточки",
 		["RightShift toggles the menu"] = "RightShift открывает меню",
 		["Russian"] = "Русский",
@@ -706,7 +706,7 @@ local I18N = {
 		["Remove Visual Method"] = "Спосіб видалення ефектів",
 		["Requests go out non-stop while Auto Trader is on. Shows what it is doing right now."] = "Запити йдуть без зупинки, поки увімкнено Авто-трейдер. Показує, що він робить зараз.",
 		["Require"] = "Вимагати",
-		["Restarts the hub so every label is rebuilt in the chosen language."] = "Перезапускає хаб, щоб усі підписи зібралися обраною мовою.",
+		["Saves your choice. Re-execute the hub so every label is rebuilt in that language."] = "Зберігає вибір. Перезапусти хаб, щоб усі підписи зібралися цією мовою.",
 		["Rescan Cards Now"] = "Пересканувати картки",
 		["RightShift toggles the menu"] = "RightShift відкриває меню",
 		["Russian"] = "Русский",
@@ -764,16 +764,24 @@ local function L(s)
 end
 Hub.L = L
 
--- перезапуск хаба: единственный надёжный способ перерисовать все подписи,
--- потому что окно строится один раз и строки в него уже впечатаны
+-- Перезапуск хаба: единственный надёжный способ перерисовать все подписи,
+-- потому что окно строится один раз и строки в него уже впечатаны.
+-- Источник берём ТОЛЬКО с диска (тот же Hub.lua, что нужен Auto Execute):
+-- HttpGet здесь блокирующий и один раз уже подвесил клиент, поэтому сеть
+-- в этом пути не участвует.
 function Hub.ReloadHub()
-	local ok, src = pcall(function()
-		return game:HttpGet(Hub.RawURL .. "?t=" .. tostring(os.time()))
-	end)
-	local chunk
-	if ok and type(src) == "string" and #src > 2000 then
-		chunk = loadstring(src)
+	local path = Hub.Folder .. "/Hub.lua"
+	local src
+	if type(isfile) == "function" then
+		local has, exists = pcall(isfile, path)
+		if has and exists then
+			local ok, raw = pcall(readfile, path)
+			if ok and type(raw) == "string" then
+				src = raw
+			end
+		end
 	end
+	local chunk = src and #src > 2000 and loadstring(src) or nil
 	if not chunk then
 		Hub.SetStatus("Macro", "Language saved. Re-execute the hub to apply.")
 		return false
@@ -8025,7 +8033,7 @@ local l11ll111l1, _0x6b12 = pcall(function()
 		lII11l1lI:Section({ Title = "Language" })
 		lII11l1lI:Dropdown({
 			Title = "Language",
-			Desc = "Restarts the hub so every label is rebuilt in the chosen language.",
+			Desc = "Saves your choice. Re-execute the hub so every label is rebuilt in that language.",
 			Values = { "English", "Русский", "Українська" },
 			Value = Hub.LangNames[Hub.Lang] or "English",
 			Multi = false,
