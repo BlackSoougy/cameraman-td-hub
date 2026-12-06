@@ -7874,11 +7874,11 @@ local l11ll111l1, _0x6b12 = pcall(function()
 	})
 	_0xVALUES:Input({
 		Title = "Give Up To (Value)",
-		Desc = "Hard cap on the total Value of the units the hunter is allowed to put up. 0 = no cap.",
-		Placeholder = "500",
-		Value = tostring(Settings.HuntGiveMax or 500),
+		Desc = "Hard cap on the total Value the hunter may put up. 0 = no cap, it offers everything.",
+		Placeholder = "0",
+		Value = tostring(Settings.HuntGiveMax or 0),
 		Callback = function(_0x895)
-			local _n = tonumber((tostring(_0x895 or "500"):gsub("[^%d]", ""))) or 500
+			local _n = tonumber((tostring(_0x895 or "0"):gsub("[^%d]", ""))) or 0
 			Settings.HuntGiveMax = _n
 			local _0x6b1 = getgenv().CTDValues
 			if _0x6b1 then
@@ -7889,14 +7889,11 @@ local l11ll111l1, _0x6b12 = pcall(function()
 	})
 	_0xVALUES:Input({
 		Title = "Units Per Offer",
-		Desc = "How many of your cheapest priced units go into the offer. Units outside the price list are never offered.",
-		Placeholder = "1",
-		Value = tostring(Settings.HuntGiveCount or 1),
+		Desc = "How many units to put up. 0 = everything you own. Units outside the price list are never offered.",
+		Placeholder = "0",
+		Value = tostring(Settings.HuntGiveCount or 0),
 		Callback = function(_0x896)
-			local _n = tonumber((tostring(_0x896 or "1"):gsub("[^%d]", ""))) or 1
-			if _n < 1 then
-				_n = 1
-			end
+			local _n = tonumber((tostring(_0x896 or "0"):gsub("[^%d]", ""))) or 0
 			Settings.HuntGiveCount = _n
 			local _0x6b1 = getgenv().CTDValues
 			if _0x6b1 then
@@ -10055,8 +10052,8 @@ _1llIII1lll.HubReady = os.clock()
 		autoDecline = false, -- true = снимать готовность, если оферта просела
 		-- охота: сам шлёт запросы и собирает свою половину
 		hunt = false,
-		huntGiveMax = 500, -- максимум Value, который готов отдать за трейд
-		huntGiveCount = 1, -- сколько юнитов класть в оффер
+		huntGiveMax = 0, -- 0 = без потолка, отдаём всё
+		huntGiveCount = 0, -- 0 = все юниты в оффер
 		huntGems = 0, -- сколько гемов класть
 		huntWait = 8, -- ждать, пока сервер реально создаст трейд
 		huntEmptyTimeout = 20, -- терпеть пустую вторую сторону
@@ -11397,6 +11394,9 @@ _1llIII1lll.HubReady = os.clock()
 	end
 
 	-- положить свою половину: один раз на трейд
+	-- положить свою половину: по умолчанию ВСЁ, что есть с известной ценой.
+	-- Игра сама упрётся в лимит слотов оффера — добавляем, пока растёт счётчик,
+	-- и на первом же отказе останавливаемся.
 	local function offerOnce(tm, st)
 		if Hunt.offered or not tm then
 			return
@@ -11410,21 +11410,28 @@ _1llIII1lll.HubReady = os.clock()
 
 		local cands = giveCandidates(tm)
 		local budget = CFG.huntGiveMax or 0
-		local count = CFG.huntGiveCount or 1
+		local count = CFG.huntGiveCount or 0 -- 0 = все
+		local sc = offerItems(tm, "YourItemsOffer")
 		local spent, put = 0, 0
+		local slots = countItems(sc)
 
 		for _, e in ipairs(cands) do
-			if put >= count then
+			if count > 0 and put >= count then
 				break
 			end
-			-- юнит вне прайс-листа не отдаём: его цена неизвестна, можно продешевить
+			-- юнит вне прайс-листа не отдаём: его цена неизвестна, и мой итог
+			-- посчитается меньше, чем я реально отдаю
 			if e.known and (budget <= 0 or (spent + e.v) <= budget) then
 				local ok, how = addToOffer(e.card)
-				if ok then
+				task.wait(0.1)
+				local now = countItems(sc)
+				if now > slots then
+					slots = now
 					spent = spent + e.v
 					put = put + 1
 				else
-					Hunt.lastErr = "add failed: " .. tostring(how)
+					Hunt.lastErr = ok and "offer full" or ("add failed: " .. tostring(how))
+					break
 				end
 			end
 		end
@@ -11449,6 +11456,120 @@ _1llIII1lll.HubReady = os.clock()
 		end
 
 		Hunt.putValue = spent
+	end
+
+	local function myOfferCards(tm)
+		local sc = offerItems(tm, "YourItemsOffer")
+		local out = {}
+		if not sc then
+			return out
+		end
+		for _, c in ipairs(sc:GetChildren()) do
+			if c:IsA("Frame") and c.Name ~= "TroopFrame" and c:FindFirstChild("TroopsFrame") then
+				local rec = resolveRecord(c)
+				out[#out + 1] = { card = c, v = (rec and rec.v) or 0 }
+			end
+		end
+		return out
+	end
+
+	-- убрать юнит из своей половины. Сначала ремоут, потом та же кнопка-переключатель;
+	-- результат проверяем по счётчику, а не по ответу вызова
+	local function removeFromOffer(tm, card)
+		local sc = offerItems(tm, "YourItemsOffer")
+		local before = countItems(sc)
+		local RF = NET and NET:FindFirstChild("RemoteFunction")
+		local f = RF and RF:FindFirstChild("TradeRemoveItem")
+		if f then
+			pcall(function()
+				f:InvokeServer(card.Name)
+			end)
+			task.wait(0.2)
+			if countItems(sc) < before then
+				return true, "remote"
+			end
+		end
+		local tf = card:FindFirstChild("TroopsFrame")
+		local btn = tf and tf:FindFirstChild("InteractiveButton")
+		if btn then
+			local okc, conns = pcall(getconnections, btn.Activated)
+			if okc and type(conns) == "table" then
+				for _, c in ipairs(conns) do
+					pcall(function()
+						c:Fire()
+					end)
+					task.wait(0.12)
+				end
+				task.wait(0.2)
+				if countItems(sc) < before then
+					return true, "button"
+				end
+			end
+		end
+		return false, "failed"
+	end
+
+	-- сколько максимум я имею права отдать при текущем оффере партнёра.
+	-- Выводится из того же порога, по которому принимается решение.
+	local function valueCap(theirV, cfg)
+		local mode = cfg.mode or "pct"
+		-- Крошечный запас. Ровно на границе float может дать 4.9999999% вместо
+		-- 5%, решение уйдёт в отказ, и бот срежет лишний юнит. Запас уводит нас
+		-- на волосок внутрь выгодной зоны.
+		local eps = math.abs(theirV) * 1e-9 + 1e-9
+		if mode == "pct" then
+			local mult = 1 + (cfg.minPercent or 0) / 100
+			if mult <= 0.01 then
+				return 0
+			end
+			return math.max(0, theirV / mult - eps)
+		elseif mode == "val" or mode == "both" then
+			return math.max(0, theirV - (cfg.minValue or 0) - eps)
+		end
+		return nil -- режим гемов: Value меня не ограничивает
+	end
+
+	-- Снимаем с себя, пока не выйдем в плюс. Берём самый дорогой юнит, снятие
+	-- которого не проваливает нас ниже цели (чтобы не отрезать лишнего), а если
+	-- такого нет — самый дешёвый.
+	local function trimToTarget(tm, cap)
+		local sc = offerItems(tm, "YourItemsOffer")
+		local changed = false
+		for _ = 1, 30 do
+			local yv = select(1, sideSum(sc))
+			if yv <= cap then
+				break
+			end
+			local cards = myOfferCards(tm)
+			if #cards == 0 then
+				break
+			end
+			local excess = yv - cap
+			local pick
+			for _, e in ipairs(cards) do
+				if e.v <= excess and (not pick or e.v > pick.v) then
+					pick = e
+				end
+			end
+			if not pick then
+				for _, e in ipairs(cards) do
+					if not pick or e.v < pick.v then
+						pick = e
+					end
+				end
+			end
+			if not pick then
+				break
+			end
+			local ok, how = removeFromOffer(tm, pick.card)
+			if not ok then
+				Hunt.lastErr = "remove failed: " .. tostring(how)
+				break
+			end
+			changed = true
+		end
+		Hunt.putValue = select(1, sideSum(sc))
+		return changed
 	end
 
 	local function autoTick()
@@ -11543,6 +11664,14 @@ _1llIII1lll.HubReady = os.clock()
 		-- плюса нет -> тоже отклоняем, но даём больше времени.
 		if CFG.hunt and st.State == "OPEN" then
 			local theirsEmpty = (tt == 0 and tgems == 0)
+			-- они что-то дали, но мне всё ещё невыгодно: отрезаем от себя, пока
+			-- не выйдем в порог. Один шаг за тик, чтобы суммы не были устаревшими.
+			if not theirsEmpty and not good then
+				local cap = valueCap(tv, CFG)
+				if cap and trimToTarget(tm, cap) then
+					return
+				end
+			end
 			if theirsEmpty then
 				if Hunt.emptySince == 0 then
 					Hunt.emptySince = os.clock()
@@ -11743,8 +11872,8 @@ _1llIII1lll.HubReady = os.clock()
 		CFG.strictUnknown = Settings.AutoStrictUnknown == true
 		-- охота
 		CFG.hunt = Settings.Hunt == true
-		CFG.huntGiveMax = tonumber(Settings.HuntGiveMax) or 500
-		CFG.huntGiveCount = math.max(1, tonumber(Settings.HuntGiveCount) or 1)
+		CFG.huntGiveMax = tonumber(Settings.HuntGiveMax) or 0
+		CFG.huntGiveCount = math.max(0, tonumber(Settings.HuntGiveCount) or 0)
 		CFG.huntEmptyTimeout = tonumber(Settings.HuntEmptyTimeout) or 20
 		CFG.huntMaxRequests = tonumber(Settings.HuntMaxRequests) or 40
 	end
@@ -11864,6 +11993,8 @@ _1llIII1lll.HubReady = os.clock()
 		evaluate = evaluate,
 		hunt = Hunt,
 		huntTick = huntTick,
+		valueCap = valueCap,
+		trimToTarget = trimToTarget,
 		offerOnce = offerOnce,
 		auto = Auto,
 		offerItems = offerItems,

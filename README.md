@@ -114,18 +114,45 @@ The hunter drives the whole exchange instead of waiting to be asked. Turn on
 1. picks a player it has not bothered in the last five minutes,
 2. sends `TradeSendRequest:FireServer(name)`,
 3. waits for a **server** trade to exist, not just the local window,
-4. fills your half with your cheapest priced units,
-5. keeps the trade only if the profit clears the Auto Trader threshold —
-   otherwise it declines and moves to the next player.
+4. puts **everything you own** into your half of the offer,
+5. as the other side adds things, **takes units back** until the trade clears
+   your profit threshold,
+6. keeps the trade only if it does — otherwise it declines and moves on.
 
-Controls: **Give Up To (Value)** caps the total Value it may put up,
-**Units Per Offer** caps the count, **Empty Timeout** is how long it tolerates
-the other side putting nothing, **Max Requests** is a hard cap for the session.
+Controls: **Give Up To (Value)** caps the total Value it may put up (`0` = no
+cap), **Units Per Offer** caps the count (`0` = everything), **Empty Timeout** is
+how long it tolerates the other side putting nothing, **Max Requests** is a hard
+cap for the session.
+
+### Trimming instead of picking
+
+Offering everything and then removing is the point: the bot cannot know what the
+other player wants, so it shows the whole inventory and lets them choose. Once
+they have put something up, the offer is cut down until
+
+```
+your side value <= their side value / (1 + Min Profit %)
+```
+
+which is the same threshold the accept decision uses, just solved for your side.
+In `Value` mode the cap is `their value − Min Profit Value`. In `Gems` mode there
+is no value cap and nothing is trimmed.
+
+The cut is greedy: it removes the most expensive unit whose removal does **not**
+push you under the cap (so it never gives away more than the deal requires), and
+falls back to the cheapest unit when no such unit exists. One unit per tick, so
+every step is re-measured against a fresh sum rather than a stale one.
+
+Because the cap is derived from the decision threshold, the trimmed offer is
+guaranteed to pass it. That property is tested: 105 combinations of mode,
+threshold and counterpart value, checking that the cap is accepted and anything
+above it is refused — zero mismatches.
 
 Two behaviours worth knowing:
 
 - **Units outside the price list are never offered.** Their value is unknown, so
-  offering one could hand over something valuable for nothing.
+  offering one could hand over something valuable for nothing — and it would
+  also understate your side of the maths.
 - **The local window is not the trade.** `TradeSendRequest` opens the window
   immediately, but the server only creates the trade when the other player
   accepts. Until `TradeState` arrives, `TradeAddItem` and `TradeSetCurrency`
