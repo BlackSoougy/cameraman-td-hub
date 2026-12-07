@@ -1715,6 +1715,120 @@ function Hub.EventClaimable()
 	table.sort(_0x1d47)
 	return _0x1d47
 end
+-- Жмём игровую кнопку так же, как рука: firesignal бьёт по всем связям разом
+-- и рабочий обработчик теряется в дебаунсе, поэтому по одной.
+function Hub.PressGuiButton(_0xbtn)
+	if not _0xbtn then
+		return false
+	end
+	local _0xfired = false
+	if type(getconnections) == "function" then
+		local _0xokc, _0xconns = pcall(getconnections, _0xbtn.Activated)
+		if _0xokc and type(_0xconns) == "table" then
+			for _, _0xc in ipairs(_0xconns) do
+				pcall(function()
+					_0xc:Fire()
+				end)
+				_0xfired = true
+				task.wait(0.12)
+			end
+		end
+	end
+	if not _0xfired then
+		local _0xok = pcall(function()
+			firesignal(_0xbtn.Activated)
+		end)
+		_0xfired = _0xok
+	end
+	return _0xfired
+end
+
+-- Список миссий ивента — статическая раскладка MissionsRow1/2, а не
+-- ScrollingFrame: строки существуют всегда, даже когда окно закрыто.
+function Hub.EventMissionRows()
+	local _0xroot = Hub.Path(
+		LocalPlayer:FindFirstChild("PlayerGui"),
+		"Main/Main/Battlepass/BattlepassFrame/Missions"
+	)
+	if not _0xroot then
+		return {}
+	end
+	local _0xrows = {}
+	for _, _0xrow in ipairs(_0xroot:GetChildren()) do
+		if _0xrow:IsA("Frame") and tostring(_0xrow.Name):sub(1, 11) == "MissionsRow" then
+			for _, _0xq in ipairs(_0xrow:GetChildren()) do
+				if _0xq:IsA("Frame") and _0xq:FindFirstChild("MissionName") then
+					_0xrows[#_0xrows + 1] = _0xq
+				end
+			end
+		end
+	end
+	return _0xrows
+end
+
+-- Кнопка Claim конкретной миссии. Видимость этой кнопки игра ставит сама:
+-- RenderPassQuests -> Visible = (State == "Completed") and not RewardClaimed.
+-- Значит она и есть единственный честный признак "можно забрать", без нашей
+-- арифметики по прогрессу и без угадывания стадии ивента.
+function Hub.EventClaimButton(_0xquest, _0xanyState)
+	if type(_0xquest) ~= "table" then
+		return nil
+	end
+	local _0xwant = tostring(_0xquest.Name or "")
+	if _0xwant == "" then
+		return nil
+	end
+	for _, _0xq in ipairs(Hub.EventMissionRows()) do
+		local _0xlabel = Hub.Path(_0xq, "MissionName/Mission")
+		if _0xlabel and tostring(_0xlabel.Text) == _0xwant then
+			local _0xbtn = Hub.Path(_0xq, "Claim/ClaimButton")
+			if _0xbtn and (_0xanyState or _0xbtn.Visible == true) then
+				return _0xbtn
+			end
+			return nil
+		end
+	end
+	return nil
+end
+
+-- Миссии, у которых игра уже показала кнопку Claim. Это точнее, чем
+-- QuestCompleted: сервер сам решает, какая стадия ивента активна.
+function Hub.EventGuiClaimable()
+	local _0xout = {}
+	local _0xq = Hub.Event.Quests
+	if type(_0xq) ~= "table" then
+		return _0xout
+	end
+	for _, _0xv in pairs(_0xq) do
+		if type(_0xv) == "table" and type(_0xv.Id) == "string" then
+			if Hub.EventClaimButton(_0xv) then
+				_0xout[#_0xout + 1] = _0xv
+			end
+		end
+	end
+	table.sort(_0xout, function(_0xa, _0xb)
+		return tostring(_0xa.Id) < tostring(_0xb.Id)
+	end)
+	return _0xout
+end
+
+function Hub.EventClaimableQuests()
+	local _0xout = {}
+	local _0xq = Hub.Event.Quests
+	if type(_0xq) ~= "table" then
+		return _0xout
+	end
+	for _, _0xv in pairs(_0xq) do
+		if type(_0xv) == "table" and type(_0xv.Id) == "string" and Hub.QuestCompleted(_0xv) then
+			_0xout[#_0xout + 1] = _0xv
+		end
+	end
+	table.sort(_0xout, function(_0xa, _0xb)
+		return tostring(_0xa.Id) < tostring(_0xb.Id)
+	end)
+	return _0xout
+end
+
 function Hub.EventSummary()
 	local _0x4f2a = Hub.Event
 	local _0x6e11 = Hub.EventCurrency()
@@ -1797,8 +1911,13 @@ function Hub.EventVisual()
 		end)
 	end
 end
-function Hub.PassQuestStep()
-	if not Settings.AutoClaimPassQuest or not Hub.RewardLobby() then
+function Hub.PassQuestStep(_force)
+	-- _force идёт от кнопок "Claim Ready ... Now": они должны работать и при
+	-- выключенном авто-режиме, иначе кнопка молча ничего не делает
+	if not _force and not Settings.AutoClaimPassQuest then
+		return
+	end
+	if not Hub.RewardLobby() then
 		return
 	end
 	if os.clock() < (Hub.Next.PassQuest or 0) then
@@ -1809,21 +1928,44 @@ function Hub.PassQuestStep()
 		Hub.SetStatus("Event", Hub.Event.LastStatus)
 		return
 	end
-	local _0x33b1 = Hub.EventClaimable()
-	if #_0x33b1 == 0 then
+
+	-- Готовность берём по двум признакам сразу: игра показывает кнопку Claim
+	-- ровно при State == "Completed", а наш расчёт по прогрессу ловит случай,
+	-- когда окно ивента ещё не перерисовалось.
+	local _0xready = Hub.EventGuiClaimable()
+	local _0xseen = {}
+	for _, _0xq in ipairs(_0xready) do
+		_0xseen[_0xq.Id] = true
+	end
+	for _, _0xq in ipairs(Hub.EventClaimableQuests()) do
+		if not _0xseen[_0xq.Id] then
+			_0xready[#_0xready + 1] = _0xq
+			_0xseen[_0xq.Id] = true
+		end
+	end
+	if #_0xready == 0 then
 		Hub.Event.LastStatus = "No completed event missions (" .. Hub.Event.QuestCount .. " tracked)"
 		Hub.SetStatus("Event", Hub.Event.LastStatus)
 		return
 	end
-	local _0x6d02 = os.clock()
-	for _0x5e1f, _0x1a8c in ipairs(_0x33b1) do
-		local _0x77c3 = Hub.EventClaimTried[_0x1a8c]
-		if not _0x77c3 or _0x6d02 - _0x77c3 >= 25 then
-			Hub.EventClaimTried[_0x1a8c] = _0x6d02
-			Hub.Next.PassQuest = _0x6d02 + 2
-			local _0x3f5e, _0x7a29 = Hub.Invoke("CollectPassQuest", _0x1a8c)
-			local _0x4c02 = _0x3f5e and _0x7a29 == true
-			Hub.Event.LastClaim = (_0x4c02 and "Claimed event mission: " or "Event mission pending: ") .. _0x1a8c
+
+	local _0xnow = os.clock()
+	for _, _0xquest in ipairs(_0xready) do
+		local _0xid = _0xquest.Id
+		local _0xtried = Hub.EventClaimTried[_0xid]
+		if not _0xtried or _0xnow - _0xtried >= 25 then
+			Hub.EventClaimTried[_0xid] = _0xnow
+			Hub.Next.PassQuest = _0xnow + 2
+
+			-- Ровно тот же вызов, что делает игра:
+			-- BindClaimButton(btn, "CollectPassQuest", table.pack(quest.Id), ...)
+			-- -> RemoteFunction:InvokeServer(quest.Id)
+			-- Кнопку не жмём: игра пересоздаёт привязку на каждом рендере и на
+			-- одной кнопке копятся сотни соединений — один клик даёт их все.
+			local _0xok, _0xret = Hub.Invoke("CollectPassQuest", _0xid)
+			local _0xclaimed = _0xok and _0xret == true
+			Hub.Event.LastClaim = (_0xclaimed and "Claimed event mission: " or "Event mission pending: ")
+				.. _0xid
 			Hub.Event.LastStatus = Hub.Event.LastClaim
 			Hub.SetStatus("Event", Hub.Event.LastStatus)
 			Hub.EventVisual()
@@ -1897,8 +2039,8 @@ function Hub.TierAvailable(I1111I1Il11l, _f_hvjss_xvkq, _amqxez_vhmq)
 		and _1III11I11Ill1 > 0
 		and (tonumber(I1111I1Il11l.EXP) or 0) >= _1III11I11Ill1
 end
-function Hub.BattlepassStep()
-	if not Hub.RewardLobby() or not Settings.AutoClaimBattlepass then
+function Hub.BattlepassStep(_force)
+	if not Hub.RewardLobby() or (not _force and not Settings.AutoClaimBattlepass) then
 		return
 	end
 	if os.clock() < (Hub.Next.EventTier or 0) then
@@ -8392,7 +8534,7 @@ local l11ll111l1, _0x6b12 = pcall(function()
 		Callback = function()
 			Hub.Next.PassQuest = nil
 			Hub.EventClaimTried = {}
-			Hub.PassQuestStep()
+			Hub.PassQuestStep(true)
 		end,
 	})
 	_0xEVENTTAB:Button({
@@ -8400,7 +8542,7 @@ local l11ll111l1, _0x6b12 = pcall(function()
 		Icon = "check",
 		Callback = function()
 			Hub.Next.EventTier = nil
-			Hub.BattlepassStep()
+			Hub.BattlepassStep(true)
 		end,
 	})
 	Hub.Widgets.EventMissions = _0xEVENTTAB:Paragraph({
