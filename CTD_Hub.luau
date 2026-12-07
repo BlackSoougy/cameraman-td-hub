@@ -382,6 +382,8 @@ local I18N = {
 		["Auto Buy Turkey Crate"] = "Авто-покупка турецкого ящика",
 		["Auto Claim"] = "Авто-получение",
 		["Auto Claim Daily Quests"] = "Авто-получение дейликов",
+		["Claim Ready Quests Now"] = "Забрать готовые задания",
+		["Claims finished Daily and Weekly quests. Each one is tried once per session."] = "Забирает выполненные дейлики и недельные. Каждый пробуется один раз за сессию.",
 		["Auto Claim Event Tiers"] = "Авто-получение наград ивента",
 		["Auto Claim Turkey Missions"] = "Авто-получение турецких миссий",
 		["Auto Execute"] = "Авто-запуск",
@@ -565,6 +567,8 @@ local I18N = {
 		["Auto Buy Turkey Crate"] = "Авто-купівля турецького ящика",
 		["Auto Claim"] = "Авто-отримання",
 		["Auto Claim Daily Quests"] = "Авто-отримання дейліків",
+		["Claim Ready Quests Now"] = "Забрати готові завдання",
+		["Claims finished Daily and Weekly quests. Each one is tried once per session."] = "Забирає виконані дейліки та тижневі. Кожен пробується один раз за сесію.",
 		["Auto Claim Event Tiers"] = "Авто-отримання нагород івенту",
 		["Auto Claim Turkey Missions"] = "Авто-отримання турецьких місій",
 		["Auto Execute"] = "Авто-запуск",
@@ -982,7 +986,13 @@ function Hub.Invoke(_vvdcajpulavh, ...)
 	if not _0x5a954 or not _0x5a954:IsA("RemoteFunction") then
 		return false, "Missing remote " .. _vvdcajpulavh
 	end
-	return pcall(_0x5a954.InvokeServer, _0x5a954, ...)
+	-- pcall(obj.InvokeServer, obj, ...) в этом исполнителе падает с
+	-- "C stack overflow": метод передаётся отдельно от self. Внутри замыкания
+	-- с обычным двоеточием вызов проходит — так же зовёт и сама игра.
+	local _0xargs = table.pack(...)
+	return pcall(function()
+		return _0x5a954:InvokeServer(table.unpack(_0xargs, 1, _0xargs.n))
+	end)
 end
 Hub.Speed = { Value = 1, Clock = 0, At = os.clock(), Revision = 0 }
 do
@@ -1536,19 +1546,29 @@ function Hub.SendRewardClaim(_0x330a, _Ill11l1lII1l, ...)
 	return true
 end
 function Hub.ClaimableQuests()
-	local _0xc3985ba0 = {}
-	local _1lII11IllI = Hub.InventoryData and Hub.InventoryData.ActiveQuests and Hub.InventoryData.ActiveQuests.Daily
-	if type(_1lII11IllI) == "table" and type(_1lII11IllI.Quests) == "table" then
-		local _0x960d6 = tostring(_1lII11IllI.LastUpdate or 0)
-		for _ivinqrvmh, _0x0b61e0eb in pairs(_1lII11IllI.Quests) do
-			if type(_0x0b61e0eb) == "table" and type(_0x0b61e0eb.Id) == "string" then
-				local _0x0504f = _0x960d6 .. "/Daily/" .. _0x0b61e0eb.Id
-				local II1II1l1, _ydzortkugc = tonumber(_0x0b61e0eb.CurrentProgress), tonumber(_0x0b61e0eb.Progress)
-				local lIlIllI1 = _0x0b61e0eb.Completed == true
-					or _0x0b61e0eb.State == "Completed"
-					or II1II1l1 and _ydzortkugc and _ydzortkugc > 0 and II1II1l1 >= _ydzortkugc
-				if lIlIllI1 and _0x0b61e0eb.RewardClaimed ~= true then
-					table.insert(_0xc3985ba0, { Id = _0x0b61e0eb.Id, Key = _0x0504f, Type = "Daily" })
+	local _0xout = {}
+	local _0xaq = Hub.InventoryData and Hub.InventoryData.ActiveQuests
+	if type(_0xaq) == "table" then
+		-- Категорий несколько: Daily и Weekly (в окне это две страницы).
+		-- Раньше читалась только Daily, из-за чего готовые недельные квесты
+		-- висели не забранными.
+		for _0xcat, _0xdata in pairs(_0xaq) do
+			if type(_0xdata) == "table" and type(_0xdata.Quests) == "table" then
+				-- cycle — это LastUpdate категории. Игра передаёт его третьим
+				-- аргументом: CollectQuest(Id, Category, Cycle). Без него сервер
+				-- не понимает, за какой цикл забирают награду.
+				local _0xcycle = tonumber(_0xdata.LastUpdate)
+				for _, _0xq in pairs(_0xdata.Quests) do
+					if type(_0xq) == "table" and type(_0xq.Id) == "string" then
+						if Hub.QuestCompleted(_0xq) then
+							_0xout[#_0xout + 1] = {
+								Id = _0xq.Id,
+								Type = tostring(_0xcat),
+								Cycle = _0xcycle,
+								Key = tostring(_0xcycle or 0) .. "/" .. tostring(_0xcat) .. "/" .. _0xq.Id,
+							}
+						end
+					end
 				end
 			end
 		end
@@ -1572,22 +1592,23 @@ function Hub.ClaimableQuests()
 						and _0x7f41f21.Visible
 						and not (_0x17129 and _0x17129.Visible)
 					then
-						table.insert(
-							_0xc3985ba0,
-							{ Id = _0x29bba.Name, Key = "GUI/Daily/" .. _0x29bba.Name, Type = "Daily" }
-						)
+						_0xout[#_0xout + 1] = {
+							Id = _0x29bba.Name,
+							Type = "Daily",
+							Key = "GUI/Daily/" .. _0x29bba.Name,
+						}
 					end
 				end
 			end
 		end
 	end
-	table.sort(_0xc3985ba0, function(__blpmqdczmnkj, _ll1IlI1Il1)
-		return __blpmqdczmnkj.Id < _ll1IlI1Il1.Id
+	table.sort(_0xout, function(_0xa, _0xb)
+		return tostring(_0xa.Key) < tostring(_0xb.Key)
 	end)
-	return _0xc3985ba0
+	return _0xout
 end
-function Hub.QuestStep()
-	if not Settings.AutoClaimQuest or not Hub.RewardLobby() then
+function Hub.QuestStep(_force)
+	if (not _force and not Settings.AutoClaimQuest) or not Hub.RewardLobby() then
 		return
 	end
 	if os.clock() < (Hub.Next.Quest or 0) then
@@ -1596,7 +1617,7 @@ function Hub.QuestStep()
 	Hub.Next.Quest = os.clock() + 2
 	local _eh_eppypp = Hub.ClaimableQuests()
 	for lll1Il1l1, _0x1eb3f1f in ipairs(_eh_eppypp) do
-		if Hub.SendRewardClaim(_0x1eb3f1f.Key, "CollectQuest", _0x1eb3f1f.Id, _0x1eb3f1f.Type) then
+		if Hub.SendRewardClaim(_0x1eb3f1f.Key, "CollectQuest", _0x1eb3f1f.Id, _0x1eb3f1f.Type, _0x1eb3f1f.Cycle) then
 			return
 		end
 	end
@@ -2292,7 +2313,11 @@ function Hub.CrateRequest(_kqofefrjov, _11IIlIllI1ll, IIll111lIlII1)
 	if not l1lI11I111Il or not l1lI11I111Il:IsA("RemoteEvent") then
 		return false, "Missing BuyCrate RemoteEvent"
 	end
-	return pcall(l1lI11I111Il.FireServer, l1lI11I111Il, _11IIlIllI1ll, IIll111lIlII1)
+	-- тот же капкан, что и в Hub.Invoke: метод отдельно от self даёт
+	-- "C stack overflow", поэтому зовём внутри замыкания
+	return pcall(function()
+		l1lI11I111Il:FireServer(_11IIlIllI1ll, IIll111lIlII1)
+	end)
 end
 function Hub.CrateStep()
 	if not Hub.RewardLobby() then
@@ -9574,11 +9599,21 @@ local l11ll111l1, _0x6b12 = pcall(function()
 	})
 	lII11l1lI:Toggle({
 		Title = "Auto Claim Daily Quests",
+		Desc = "Claims finished Daily and Weekly quests. Each one is tried once per session.",
 		Value = Settings.AutoClaimQuest,
 		Callback = function(_0x3161dfa3)
 			Settings.AutoClaimQuest = _0x3161dfa3 == true
 			Hub.Next.Quest = nil
 			Hub.SaveSettings()
+		end,
+	})
+	lII11l1lI:Button({
+		Title = "Claim Ready Quests Now",
+		Icon = "check",
+		Callback = function()
+			Hub.Next.Quest = nil
+			Hub.RewardClaims = {}
+			Hub.QuestStep(true)
 		end,
 	})
 	do
