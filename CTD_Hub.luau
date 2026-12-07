@@ -383,7 +383,7 @@ local I18N = {
 		["Auto Claim"] = "Авто-получение",
 		["Auto Claim Daily Quests"] = "Авто-получение дейликов",
 		["Claim Ready Quests Now"] = "Забрать готовые задания",
-		["Claims finished Daily and Weekly quests. Each one is tried once per session."] = "Забирает выполненные дейлики и недельные. Каждый пробуется один раз за сессию.",
+		["Claims finished Daily and Weekly quests and the bonus for completing a whole set."] = "Забирает выполненные дейлики и недельные, а также бонус за весь набор.",
 		["Auto Claim Event Tiers"] = "Авто-получение наград ивента",
 		["Auto Claim Turkey Missions"] = "Авто-получение турецких миссий",
 		["Auto Execute"] = "Авто-запуск",
@@ -568,7 +568,7 @@ local I18N = {
 		["Auto Claim"] = "Авто-отримання",
 		["Auto Claim Daily Quests"] = "Авто-отримання дейліків",
 		["Claim Ready Quests Now"] = "Забрати готові завдання",
-		["Claims finished Daily and Weekly quests. Each one is tried once per session."] = "Забирає виконані дейліки та тижневі. Кожен пробується один раз за сесію.",
+		["Claims finished Daily and Weekly quests and the bonus for completing a whole set."] = "Забирає виконані дейліки та тижневі, а також бонус за весь набір.",
 		["Auto Claim Event Tiers"] = "Авто-отримання нагород івенту",
 		["Auto Claim Turkey Missions"] = "Авто-отримання турецьких місій",
 		["Auto Execute"] = "Авто-запуск",
@@ -1607,6 +1607,44 @@ function Hub.ClaimableQuests()
 	end)
 	return _0xout
 end
+Hub.QuestSetTried = {}
+-- Квест считается закрытым и тогда, когда награда уже забрана: для бонуса
+-- важен факт выполнения, а не то, получены ли гемы за каждый пункт.
+local function HubQuestDone(_0xq)
+	if type(_0xq) ~= "table" then
+		return false
+	end
+	if _0xq.Completed == true or _0xq.RewardClaimed == true or _0xq.State == "Completed" then
+		return true
+	end
+	local _0xcur, _0xtot = tonumber(_0xq.CurrentProgress), tonumber(_0xq.Progress)
+	return _0xtot ~= nil and _0xtot > 0 and _0xcur ~= nil and _0xcur >= _0xtot
+end
+function Hub.QuestSetBonus()
+	local _0xout = {}
+	local _0xaq = Hub.InventoryData and Hub.InventoryData.ActiveQuests
+	if type(_0xaq) ~= "table" then
+		return _0xout
+	end
+	for _0xcat, _0xdata in pairs(_0xaq) do
+		if type(_0xdata) == "table" and type(_0xdata.Quests) == "table" and _0xdata.BonusClaimed ~= true then
+			local _0xn, _0xdone = 0, 0
+			for _, _0xq in pairs(_0xdata.Quests) do
+				_0xn = _0xn + 1
+				if HubQuestDone(_0xq) then
+					_0xdone = _0xdone + 1
+				end
+			end
+			if _0xn > 0 and _0xdone == _0xn then
+				_0xout[#_0xout + 1] = { Type = tostring(_0xcat), Cycle = tonumber(_0xdata.LastUpdate) }
+			end
+		end
+	end
+	table.sort(_0xout, function(_0xa, _0xb)
+		return tostring(_0xa.Type) < tostring(_0xb.Type)
+	end)
+	return _0xout
+end
 function Hub.QuestStep(_force)
 	if (not _force and not Settings.AutoClaimQuest) or not Hub.RewardLobby() then
 		return
@@ -1621,7 +1659,25 @@ function Hub.QuestStep(_force)
 			return
 		end
 	end
-	Hub.SetStatus("Quest", #_eh_eppypp == 0 and "Waiting for completed Daily quests" or "Waiting for quest update")
+
+	-- Бонус за весь набор ("Complete all weekly quests!"). Отдельный ремоут
+	-- CollectQuestSet(Category, CycleStart), отдельный флаг BonusClaimed.
+	-- Имеет смысл только когда поштучно уже нечего брать.
+	for _, _0xset in ipairs(Hub.QuestSetBonus()) do
+		local _0xkey = _0xset.Type .. "/" .. tostring(_0xset.Cycle or 0)
+		if not Hub.QuestSetTried[_0xkey] then
+			Hub.QuestSetTried[_0xkey] = os.clock()
+			Hub.Next.Quest = os.clock() + 2
+			local _0xok, _0xret = Hub.Invoke("CollectQuestSet", _0xset.Type, _0xset.Cycle)
+			Hub.SetStatus(
+				"Quest",
+				(_0xok and _0xret == true and "Claimed set bonus: " or "Set bonus pending: ") .. _0xset.Type
+			)
+			return
+		end
+	end
+
+	Hub.SetStatus("Quest", #_eh_eppypp == 0 and "Waiting for completed quests" or "Waiting for quest update")
 end
 -- =====================================================================
 -- Event layer (Turkey / Update8). Everything event-specific funnels
@@ -9599,7 +9655,7 @@ local l11ll111l1, _0x6b12 = pcall(function()
 	})
 	lII11l1lI:Toggle({
 		Title = "Auto Claim Daily Quests",
-		Desc = "Claims finished Daily and Weekly quests. Each one is tried once per session.",
+		Desc = "Claims finished Daily and Weekly quests and the bonus for completing a whole set.",
 		Value = Settings.AutoClaimQuest,
 		Callback = function(_0x3161dfa3)
 			Settings.AutoClaimQuest = _0x3161dfa3 == true
@@ -9613,6 +9669,7 @@ local l11ll111l1, _0x6b12 = pcall(function()
 		Callback = function()
 			Hub.Next.Quest = nil
 			Hub.RewardClaims = {}
+			Hub.QuestSetTried = {}
 			Hub.QuestStep(true)
 		end,
 	})
