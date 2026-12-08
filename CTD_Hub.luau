@@ -138,6 +138,11 @@ local Settings = {
 	OpenCrateAmount = 1,
 	CrateDelay = 2,
 	ClosePlacement = false,
+	UnlockPlacement = false,
+	IgnoreLimits = false,
+	AllowOverlap = false,
+	PlacementUnit = "",
+	PackCount = 10,
 	FPSBoost = false,
 	BlackScreen = false,
 	RemoveVisuals = false,
@@ -504,6 +509,22 @@ local I18N = {
 		["Ping this user for Godly summons."] = "Пингует этого юзера при Godly-призыве.",
 		["PlaceAnywhere (ONLY ON PATH NOT STACK)"] = "PlaceAnywhere (ТОЛЬКО НА ПУТИ, НЕ В СТОПКУ)",
 		["Placement Range"] = "Радиус расстановки",
+		["Free Placement"] = "Свободная расстановка",
+		["Unlock Placement"] = "Снять запреты расстановки",
+		["Removes the game's own spot checks: on the path, on the edge, or straight into another troop. The server still decides."] = "Убирает проверки игры: на путь, на край площадки, вплотную в другую башню. Последнее слово всё равно за сервером.",
+		["Ignore Tower Limits"] = "Игнорировать лимиты башен",
+		["Drops the 15 tower cap and every per-troop placement limit on the client."] = "Снимает общий лимит 15 башен и лимит на каждый юнит на клиенте.",
+		["Allow Overlap"] = "Разрешить наложение",
+		["Dense Pack also tries spots that overlap a standing troop. The server rejects most of them."] = "Плотная упаковка пробует и места внахлёст. Сервер большинство таких отклоняет.",
+		["Placement Troop"] = "Юнит для расстановки",
+		["Which equipped troop the two buttons below place."] = "Кого ставят две кнопки ниже.",
+		["Pack Count"] = "Сколько ставить",
+		["How many troops Dense Pack tries to fit around the cursor."] = "Сколько юнитов пытаться вписать вокруг курсора.",
+		["Place Troop At Cursor"] = "Поставить юнита под курсор",
+		["Dense Pack Around Cursor"] = "Плотно упаковать вокруг курсора",
+		["Placement State"] = "Состояние расстановки",
+		["Point at the map and use the buttons above."] = "Наведи курсор на карту и жми кнопки выше.",
+		["No troop equipped"] = "Нет надетого юнита",
 		["Play"] = "Игра",
 		["Playback Mode"] = "Режим воспроизведения",
 		["Players"] = "Игроки",
@@ -689,6 +710,22 @@ local I18N = {
 		["Ping this user for Godly summons."] = "Пінгує цього юзера при Godly-виклику.",
 		["PlaceAnywhere (ONLY ON PATH NOT STACK)"] = "PlaceAnywhere (ТІЛЬКИ НА ШЛЯХУ, НЕ В СТОС)",
 		["Placement Range"] = "Радіус розстановки",
+		["Free Placement"] = "Вільна розстановка",
+		["Unlock Placement"] = "Зняти заборони розстановки",
+		["Removes the game's own spot checks: on the path, on the edge, or straight into another troop. The server still decides."] = "Прибирає перевірки гри: на шлях, на край майданчика, впритул у іншу вежу. Останнє слово все одно за сервером.",
+		["Ignore Tower Limits"] = "Ігнорувати ліміти веж",
+		["Drops the 15 tower cap and every per-troop placement limit on the client."] = "Знімає загальний ліміт 15 веж і ліміт на кожен юніт на клієнті.",
+		["Allow Overlap"] = "Дозволити накладання",
+		["Dense Pack also tries spots that overlap a standing troop. The server rejects most of them."] = "Щільна упаковка пробує й місця внакладку. Сервер більшість таких відхиляє.",
+		["Placement Troop"] = "Юніт для розстановки",
+		["Which equipped troop the two buttons below place."] = "Кого ставлять дві кнопки нижче.",
+		["Pack Count"] = "Скільки ставити",
+		["How many troops Dense Pack tries to fit around the cursor."] = "Скільки юнітів намагатися вписати навколо курсора.",
+		["Place Troop At Cursor"] = "Поставити юніта під курсор",
+		["Dense Pack Around Cursor"] = "Щільно упакувати навколо курсора",
+		["Placement State"] = "Стан розстановки",
+		["Point at the map and use the buttons above."] = "Наведи курсор на карту і тисни кнопки вище.",
+		["No troop equipped"] = "Немає вдягненого юніта",
 		["Play"] = "Гра",
 		["Playback Mode"] = "Режим відтворення",
 		["Players"] = "Гравці",
@@ -7640,6 +7677,324 @@ function Hub.SetClosePlacement(_1II1IlI1ll)
 	end
 	_tl_jzbcw.Enabled = true
 end
+-- ==== Расстановка: снятие клиентских запретов ====
+-- Все проверки места живут в общем модуле TowerPlacement: клиент зовёт его из
+-- GameUI.GetPlacementStatus, сервер — из своего обработчика TowerAdd. Подмена
+-- функций в этом модуле снимает клиентские запреты целиком (наложение, путь,
+-- край площадки, лимиты), но последнее слово всё равно за сервером: он строит
+-- футпринты башен сам и режет наложение и расстановку вне TowerArea.
+Hub.Placement = { Active = false, Original = nil, LimitBackup = {}, MaxOriginal = nil }
+
+function Hub.TowerPlacement()
+	local _0xmod = Hub.Path(TweenService, "ModuleLoader/Shared/TowerPlacement")
+	if not _0xmod or not _0xmod:IsA("ModuleScript") then
+		return nil
+	end
+	local _0xok, _0xtp = pcall(require, _0xmod)
+	if not _0xok or type(_0xtp) ~= "table" then
+		return nil
+	end
+	-- Настоящий лимит запоминаем один раз: иначе после "Ignore Tower Limits"
+	-- некуда возвращаться, и 999 остаётся навсегда.
+	if Hub.Placement.MaxOriginal == nil then
+		Hub.Placement.MaxOriginal = tonumber(_0xtp.MaxTowers)
+	end
+	return _0xtp
+end
+
+-- Оригиналы нужны и после подмены: по ним считается законное место для плотной
+-- упаковки, иначе мы бы стреляли вслепую и жгли запросы в отказ.
+function Hub.PlacementRules()
+	local _0xtp = Hub.TowerPlacement()
+	if not _0xtp then
+		return nil
+	end
+	local _0xorig = Hub.Placement.Original
+	return {
+		Module = _0xtp,
+		OnMap = _0xorig and _0xorig.OnMap or _0xtp.CanPlaceOnMap,
+		At = _0xorig and _0xorig.At or _0xtp.CanPlaceAt,
+		Indicator = _0xtp.GetIndicator,
+	}
+end
+
+function Hub.SetPlacementUnlock(_0xon)
+	local _0xtp = Hub.TowerPlacement()
+	if not _0xtp then
+		Hub.Notify("Placement module unavailable")
+		return false
+	end
+	if _0xon then
+		if not Hub.Placement.Original then
+			Hub.Placement.Original = {
+				OnMap = _0xtp.CanPlaceOnMap,
+				At = _0xtp.CanPlaceAt,
+				Max = _0xtp.MaxTowers,
+			}
+		end
+		_0xtp.CanPlaceOnMap = function()
+			return true
+		end
+		_0xtp.CanPlaceAt = function()
+			return true
+		end
+		_0xtp.MaxTowers = 999
+		Hub.Placement.Active = true
+	else
+		local _0xorig = Hub.Placement.Original
+		if _0xorig then
+			_0xtp.CanPlaceOnMap = _0xorig.OnMap
+			_0xtp.CanPlaceAt = _0xorig.At
+		end
+		Hub.Placement.Original = nil
+		Hub.Placement.Active = false
+		_0xtp.MaxTowers = Hub.Placement.MaxOriginal or _0xtp.MaxTowers
+	end
+	return true
+end
+
+-- Лимиты живут не в TowerPlacement, а в Config.Towers[...].PlacementLimit плюс
+-- общий MaxTowers. Оба поля читает клиентский GetPlacementStatus, поэтому
+-- правим их в загруженном модуле конфига и возвращаем как было при выключении.
+function Hub.SetPlacementLimits(_0xon)
+	local _0xtp = Hub.TowerPlacement()
+	if not _0xtp then
+		return false
+	end
+	if type(Hub.Config) ~= "table" then
+		local _0xcm = Hub.Path(TweenService, "ModuleLoader/Configs/Config")
+		if _0xcm and _0xcm:IsA("ModuleScript") then
+			local _0xok, _0xc = pcall(require, _0xcm)
+			if _0xok then
+				Hub.Config = _0xc
+			end
+		end
+	end
+	if type(Hub.Config) ~= "table" or type(Hub.Config.Towers) ~= "table" then
+		return false
+	end
+	local _0xbackup = Hub.Placement.LimitBackup
+	if _0xon then
+		_0xtp.MaxTowers = 999
+		for _0xname, _0xcfg in pairs(Hub.Config.Towers) do
+			if type(_0xcfg) == "table" then
+				if _0xbackup[_0xname] == nil then
+					_0xbackup[_0xname] = _0xcfg.PlacementLimit or false
+				end
+				_0xcfg.PlacementLimit = 999
+			end
+		end
+	else
+		for _0xname, _0xwas in pairs(_0xbackup) do
+			local _0xcfg = Hub.Config.Towers[_0xname]
+			if type(_0xcfg) == "table" then
+				_0xcfg.PlacementLimit = _0xwas or nil
+			end
+		end
+		Hub.Placement.LimitBackup = {}
+		if not Hub.Placement.Active then
+			_0xtp.MaxTowers = Hub.Placement.MaxOriginal or _0xtp.MaxTowers
+		end
+	end
+	return true
+end
+
+-- Точка под курсором на полу карты. Игровые башни и враги из луча выкинуты,
+-- иначе курсор цепляется за них вместо земли.
+function Hub.MouseGround()
+	local _0xcam = workspace.CurrentCamera
+	if not _0xcam then
+		return nil
+	end
+	local _0xloc = game:GetService("UserInputService"):GetMouseLocation()
+	local _0xray = _0xcam:ViewportPointToRay(_0xloc.X, _0xloc.Y)
+	local _0xparams = RaycastParams.new()
+	_0xparams.FilterType = Enum.RaycastFilterType.Exclude
+	local _0xskip = { LocalPlayer.Character }
+	local _0xgame = Hub.Path(Workspace, "Game")
+	if _0xgame then
+		for _, _0xname in ipairs({ "Towers", "Enemies", "Units", "PlacingTowers", "RangeCircles", "ItemsToFind" }) do
+			local _0xchild = _0xgame:FindFirstChild(_0xname)
+			if _0xchild then
+				table.insert(_0xskip, _0xchild)
+			end
+		end
+	end
+	_0xparams.FilterDescendantsInstances = _0xskip
+	local _0xhit = Workspace:Raycast(_0xray.Origin, _0xray.Direction * 4000, _0xparams)
+	if not _0xhit then
+		return nil
+	end
+	return _0xhit.Position
+end
+
+-- Высота, на которой игра держит CFrame башни. Берём у уже стоящей своей башни:
+-- это заведомо рабочее значение для текущей карты, без догадок про GroundOffset.
+function Hub.PlacementY(_0xcfg)
+	local _0xown = Hub.Owned()
+	if _0xown[1] then
+		local _0xmodel = Hub.Path(Workspace, "Game/Towers/" .. tostring(_0xown[1].Id))
+		if _0xmodel and _0xmodel:IsA("Model") then
+			return _0xmodel:GetPivot().Position.Y
+		end
+		local _0xpos = Hub.Position(_0xown[1])
+		if _0xpos then
+			return _0xpos.Y
+		end
+	end
+	local _0xta = Hub.Path(Workspace, "Game/TowerArea")
+	local _0xpart = _0xta and _0xta:FindFirstChildOfClass("BasePart")
+	local _0xtp = Hub.TowerPlacement()
+	if _0xpart then
+		local _0xg = _0xtp and _0xcfg and _0xtp.GetGroundOffset(_0xcfg) or 0
+		return _0xpart.Position.Y + _0xpart.Size.Y / 2 + _0xg
+	end
+	return nil
+end
+
+function Hub.PlaceUnitAt(_0xunit, _0xpos)
+	if type(_0xunit) ~= "table" or typeof(_0xpos) ~= "Vector3" then
+		return false, "no unit or position"
+	end
+	local _0xgame = Hub.Path(Workspace, "Game")
+	local _0xbefore = _0xgame and #_0xgame.Towers:GetChildren() or 0
+	local _0xok, _0xerr = Hub.Fire(
+		"TowerAdd",
+		{ Name = _0xunit.Name, UnitId = _0xunit.Id, Pos = _0xpos, CFrame = CFrame.new(_0xpos) }
+	)
+	if not _0xok then
+		return false, _0xerr
+	end
+	for _0x = 1, 12 do
+		task.wait(0.1)
+		if _0xgame and #_0xgame.Towers:GetChildren() > _0xbefore then
+			return true
+		end
+	end
+	return false, "server rejected the spot"
+end
+
+function Hub.PlacementUnitNames()
+	local _0xout = {}
+	for _, _0xu in ipairs(Hub.Equipped()) do
+		_0xout[#_0xout + 1] = tostring(_0xu.Name)
+	end
+	if #_0xout == 0 then
+		_0xout[1] = "No troop equipped"
+	end
+	return _0xout
+end
+
+function Hub.PlacementUnit()
+	local _0xeq = Hub.Equipped()
+	if #_0xeq == 0 then
+		return nil
+	end
+	for _, _0xu in ipairs(_0xeq) do
+		if _0xu.Name == Settings.PlacementUnit then
+			return _0xu
+		end
+	end
+	return _0xeq[1]
+end
+
+-- Одна башня под курсором, без клиентских проверок вообще.
+function Hub.PlaceAtCursor()
+	local _0xunit = Hub.PlacementUnit()
+	if not _0xunit then
+		Hub.Notify("No equipped troop to place")
+		return
+	end
+	local _0xhit = Hub.MouseGround()
+	if not _0xhit then
+		Hub.Notify("Cursor is not over the map")
+		return
+	end
+	local _0xy = Hub.PlacementY(Hub.ConfigUnit(_0xunit.Name)) or _0xhit.Y
+	local _0xpos = Vector3.new(_0xhit.X, _0xy, _0xhit.Z)
+	local _0xok, _0xerr = Hub.PlaceUnitAt(_0xunit, _0xpos)
+	Hub.SetStatus(
+		"Placement",
+		(_0xok and "Placed " or "Refused ")
+			.. _0xunit.Name
+			.. " at "
+			.. string.format("%.1f/%.1f", _0xpos.X, _0xpos.Z)
+			.. (_0xok and "" or " (" .. tostring(_0xerr) .. ")")
+	)
+end
+
+-- Плотная упаковка: шаг решётки равен футпринту юнита плюс зазор. Сервер режет
+-- строгое наложение, поэтому это и есть предел "друг в друга": башни встают
+-- вплотную, но не пересекаясь.
+function Hub.DensePack()
+	local _0xunit = Hub.PlacementUnit()
+	if not _0xunit then
+		Hub.Notify("No equipped troop to place")
+		return
+	end
+	local _0xrules = Hub.PlacementRules()
+	local _0xcfg = Hub.ConfigUnit(_0xunit.Name)
+	local _0xgame = Hub.Path(Workspace, "Game")
+	if not _0xrules or type(_0xcfg) ~= "table" or not _0xgame then
+		Hub.Notify("Placement module unavailable")
+		return
+	end
+	if type(Hub.Config) ~= "table" or type(Hub.Config.Towers) ~= "table" then
+		Hub.Notify("Tower config unavailable")
+		return
+	end
+	local _0xhit = Hub.MouseGround()
+	if not _0xhit then
+		Hub.Notify("Cursor is not over the map")
+		return
+	end
+	local _0xy = Hub.PlacementY(_0xcfg) or _0xhit.Y
+	local _0xcenter = Vector3.new(_0xhit.X, _0xy, _0xhit.Z)
+
+	local _0x_, _0xsize = _0xrules.Indicator(_0xcfg, CFrame.new())
+	local _0xsx, _0xsz = _0xsize.X + 0.06, _0xsize.Z + 0.06
+	local _0xcost = Hub.UnitCost(_0xunit.Name, _0xunit) or 0
+	local _0xwant = math.max(1, tonumber(Settings.PackCount) or 10)
+	local _0xplaced, _0xrefused = 0, 0
+
+	for _0xring = 0, 8 do
+		for _0xix = -_0xring, _0xring do
+			for _0xiz = -_0xring, _0xring do
+				if math.max(math.abs(_0xix), math.abs(_0xiz)) == _0xring then
+					if _0xplaced >= _0xwant then
+						Hub.SetStatus("Placement", string.format("Packed %d, refused %d", _0xplaced, _0xrefused))
+						return
+					end
+					if _0xcost > 0 and Hub.MacroCash() < _0xcost then
+						Hub.SetStatus(
+							"Placement",
+							string.format("Packed %d, refused %d (out of money)", _0xplaced, _0xrefused)
+						)
+						return
+					end
+					local _0xpos = _0xcenter + Vector3.new(_0xix * _0xsx, 0, _0xiz * _0xsz)
+					local _0xcf = CFrame.new(_0xpos)
+					local _0xlegal = _0xrules.OnMap(_0xgame, _0xcfg, _0xcf)
+						and (
+							_0xrules.At(Hub.Config.Towers, Hub.Towers, _0xunit.Name, _0xcf, nil)
+							or Settings.AllowOverlap == true
+						)
+					if _0xlegal then
+						if Hub.PlaceUnitAt(_0xunit, _0xpos) then
+							_0xplaced = _0xplaced + 1
+						else
+							_0xrefused = _0xrefused + 1
+						end
+					else
+						_0xrefused = _0xrefused + 1
+					end
+				end
+			end
+		end
+	end
+	Hub.SetStatus("Placement", string.format("Packed %d, refused %d (area full)", _0xplaced, _0xrefused))
+end
+
 Hub.HiddenNameOriginal = setmetatable({}, { __mode = "k" })
 Hub.NameConnections = {}
 function Hub.RestoreHiddenName()
@@ -9648,6 +10003,75 @@ local l11ll111l1, _0x6b12 = pcall(function()
 			Hub.SaveSettings()
 		end,
 	})
+	lII11l1lI:Section({ Title = "Free Placement" })
+	lII11l1lI:Toggle({
+		Title = "Unlock Placement",
+		Desc = "Removes the game's own spot checks: on the path, on the edge, or straight into another troop. The server still decides.",
+		Value = Settings.UnlockPlacement,
+		Callback = function(_0xunl)
+			Settings.UnlockPlacement = _0xunl == true
+			Hub.SetPlacementUnlock(Settings.UnlockPlacement)
+			Hub.SaveSettings()
+		end,
+	})
+	lII11l1lI:Toggle({
+		Title = "Ignore Tower Limits",
+		Desc = "Drops the 15 tower cap and every per-troop placement limit on the client.",
+		Value = Settings.IgnoreLimits,
+		Callback = function(_0xlim)
+			Settings.IgnoreLimits = _0xlim == true
+			Hub.SetPlacementLimits(Settings.IgnoreLimits)
+			Hub.SaveSettings()
+		end,
+	})
+	lII11l1lI:Toggle({
+		Title = "Allow Overlap",
+		Desc = "Dense Pack also tries spots that overlap a standing troop. The server rejects most of them.",
+		Value = Settings.AllowOverlap,
+		Callback = function(_0xov)
+			Settings.AllowOverlap = _0xov == true
+			Hub.SaveSettings()
+		end,
+	})
+	lII11l1lI:Dropdown({
+		Title = "Placement Troop",
+		Desc = "Which equipped troop the two buttons below place.",
+		Values = Hub.PlacementUnitNames(),
+		Value = Settings.PlacementUnit ~= "" and Settings.PlacementUnit or nil,
+		Multi = false,
+		Callback = function(_0xpick)
+			Settings.PlacementUnit = tostring(_0xpick)
+			Hub.SaveSettings()
+		end,
+	})
+	lII11l1lI:Slider({
+		Title = "Pack Count",
+		Desc = "How many troops Dense Pack tries to fit around the cursor.",
+		Step = 1,
+		Value = { Min = 1, Max = 40, Default = Settings.PackCount },
+		Callback = function(_0xn)
+			Settings.PackCount = math.clamp(math.floor(tonumber(_0xn) or 10), 1, 40)
+			Hub.SaveSettings()
+		end,
+	})
+	lII11l1lI:Button({
+		Title = "Place Troop At Cursor",
+		Icon = "check",
+		Callback = function()
+			Hub.PlaceAtCursor()
+		end,
+	})
+	lII11l1lI:Button({
+		Title = "Dense Pack Around Cursor",
+		Icon = "check",
+		Callback = function()
+			Hub.DensePack()
+		end,
+	})
+	Hub.Widgets.Placement = lII11l1lI:Paragraph({
+		Title = "Placement State",
+		Desc = "Point at the map and use the buttons above.",
+	})
 	lII11l1lI:Section({ Title = "Auto Claim" })
 	lII11l1lI:Paragraph({
 		Title = "Event Claims",
@@ -10690,6 +11114,8 @@ Hub.SetRemoveVisuals(Settings.RemoveVisuals)
 _1llIII1lll.FPSReady = os.clock()
 Hub.QueueTeleport()
 Hub.SetClosePlacement(Settings.ClosePlacement)
+Hub.SetPlacementUnlock(Settings.UnlockPlacement)
+Hub.SetPlacementLimits(Settings.IgnoreLimits)
 _1llIII1lll.PlacementReady = os.clock()
 local _kz_fciqlqmfd, _0x773289 = pcall(Hub.StartRejoin)
 if not _kz_fciqlqmfd then
