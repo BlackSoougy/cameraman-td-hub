@@ -19,7 +19,7 @@ from push import vault_token, sync_sources, FILE  # noqa: E402
 OWNER = "BlackSoougy"
 REPO = "cameraman-td-hub"
 BRANCH = "main"
-MESSAGE = "load: cache the six WindUI icon packs - startup 17.4s -> 0.6s"
+MESSAGE = "match: leave to lobby when a match is stuck on wave 0 with no units"
 
 
 def main():

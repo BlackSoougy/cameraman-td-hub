@@ -87,6 +87,8 @@ local Settings = {
 	LastJoinedMapAt = 0,
 	Players = 1,
 	AutoLobby = false,
+	DeadMatchGuard = true,
+	DeadMatchTimeout = 60,
 	JoinMethod = "TP",
 	StartNow = true,
 	SummonAmount = 1,
@@ -318,6 +320,8 @@ do
 	Settings.SellFarmWave = math.max(1, math.floor(tonumber(Settings.SellFarmWave) or 30))
 	Settings.SellFarmDelay = math.clamp(tonumber(Settings.SellFarmDelay) or 0.1, 0.1, 10)
 	Settings.JoinMethod = Settings.JoinMethod == "Walk" and "Walk" or "TP"
+	Settings.DeadMatchGuard = Settings.DeadMatchGuard ~= false
+	Settings.DeadMatchTimeout = math.clamp(math.floor(tonumber(Settings.DeadMatchTimeout) or 60), 20, 300)
 	Settings.Players = math.clamp(math.floor(Settings.Players), 1, 5)
 	Settings.PlacementRange = math.clamp(Settings.PlacementRange, 0, 100)
 	Settings.ActionTimeout = math.clamp(Settings.ActionTimeout, 10, 600)
@@ -393,6 +397,10 @@ local I18N = {
 		["Auto Claim Turkey Missions"] = "Авто-получение турецких миссий",
 		["Auto Execute"] = "Авто-запуск",
 		["Auto Join & Start"] = "Авто-вход и старт",
+		["Leave Dead Match"] = "Выход из мёртвой катки",
+		["Leaves to the lobby when a match stays on wave 0 with no units and a full base."] = "Уходит в лобби, если катка висит на 0 волне без юнитов и с целой базой.",
+		["Dead Match Timeout"] = "Таймаут мёртвой катки",
+		["How long wave 0 has to last before the hub gives up on the match."] = "Сколько секунд держится 0 волна, прежде чем хаб бросит катку.",
 		["Auto Open Crate"] = "Авто-открытие ящиков",
 		["Auto Place"] = "Авто-расстановка",
 		["Auto Play"] = "Авто-игра",
@@ -594,6 +602,10 @@ local I18N = {
 		["Auto Claim Turkey Missions"] = "Авто-отримання турецьких місій",
 		["Auto Execute"] = "Авто-запуск",
 		["Auto Join & Start"] = "Авто-вхід і старт",
+		["Leave Dead Match"] = "Вихід із мертвої катки",
+		["Leaves to the lobby when a match stays on wave 0 with no units and a full base."] = "Виходить у лобі, якщо катка висить на 0 хвилі без юнітів і з цілою базою.",
+		["Dead Match Timeout"] = "Таймаут мертвої катки",
+		["How long wave 0 has to last before the hub gives up on the match."] = "Скільки секунд тримається 0 хвиля, перш ніж хаб покине катку.",
 		["Auto Open Crate"] = "Авто-відкриття ящиків",
 		["Auto Place"] = "Авто-розстановка",
 		["Auto Play"] = "Авто-гра",
@@ -1285,6 +1297,7 @@ function Hub.RoundStep(_0x2868)
 	Hub.PlaybackFailure, Hub.PlaybackIndex, Hub.PlaybackTotal = nil, 0, 0
 	Hub.SkipSubmittedWave = nil
 	Hub.FarmSell = nil
+	Hub.DeadMatch, Hub.Next.DeadMatch = nil, 0
 	Hub.Skip.NextAt, Hub.Skip.LastWave, Hub.Skip.LastIntermission = 0, nil, nil
 	Hub.Next.Vote, Hub.Next.AutoPlayback, Hub.Next.Speed = nil, nil, nil
 	Hub.Speed.Applied, Hub.Speed.Rejected = nil, nil
@@ -7273,6 +7286,134 @@ function Hub.SoloGuard()
 		_guzurllkih_ and "Solo guard: returning to lobby" or "Solo guard: teleport failed; retrying in 15s"
 	)
 end
+
+-- Мёртвая катка: сервер не запускает волну. Признаки на клиенте — счётчик
+-- "Wave 0", в Game/Enemies пусто, у Game/Base Health == MaxHealth (никто не
+-- доходил). В нормальной катке это состояние живёт секунды, тут — вечно.
+-- Держим таймер и уходим в лобби, иначе аккаунт висит в пустом матче.
+function Hub.BaseHealth()
+	local base = Hub.Path(Workspace, "Game/Base")
+	if not base then
+		return nil, nil
+	end
+	return tonumber(base:GetAttribute("Health")), tonumber(base:GetAttribute("MaxHealth"))
+end
+function Hub.MobCount()
+	local folder = Hub.Path(Workspace, "Game/Enemies")
+	if not folder then
+		return nil
+	end
+	local count = 0
+	for _, child in ipairs(folder:GetChildren()) do
+		if child:IsA("Model") or child:IsA("BasePart") then
+			count = count + 1
+		end
+	end
+	return count
+end
+function Hub.DeadMatchState()
+	local waveUI = Hub.GUI("Stats/Wave")
+	if not waveUI then
+		return nil
+	end
+	local text = tostring(waveUI.Text or "")
+	local wave = tonumber(text:match("[Ww]ave%s*(%d+)"))
+	local hp, maxhp = Hub.BaseHealth()
+	local mobs = Hub.MobCount()
+	local full = hp == nil or maxhp == nil or hp >= maxhp
+	return {
+		Text = text,
+		Wave = wave,
+		Health = hp,
+		MaxHealth = maxhp,
+		Mobs = mobs,
+		Stuck = wave == 0 and mobs == 0 and full,
+	}
+end
+function Hub.DeadMatchTimeout()
+	return math.clamp(math.floor(tonumber(Settings.DeadMatchTimeout) or 60), 20, 300)
+end
+function Hub.LeaveDeadMatch(now, state)
+	Hub.Next.DeadMatch = now + 15
+	if Hub.Playing then
+		Hub.StopPlayback("Dead match; returning to lobby")
+	end
+	if Hub.Recording then
+		Hub.StopRecord()
+	end
+	local attempt = (state.Leaving or 0) + 1
+	state.Leaving = attempt
+	if attempt == 1 then
+		Hub.Notify(
+			string.format(
+				"Dead match: wave 0, no units, base %s/%s for %ds. Leaving to lobby.",
+				tostring(state.Health or "?"),
+				tostring(state.MaxHealth or "?"),
+				Hub.DeadMatchTimeout()
+			)
+		)
+	end
+	Hub.SetStatus("Match", "Dead match detected; leaving to lobby (attempt " .. attempt .. ")")
+	Hub.QueueTeleport()
+	-- OnLeave сюда не годится: он не выводит в лобби, а перекидывает в новый
+	-- сервер того же плейса (проверено — JobId сменился, PlaceId тот же).
+	-- Нужен прямой Teleport в лобби, как в SoloGuard.
+	local ok = pcall(function()
+		game:GetService("TeleportService"):Teleport(Hub.LobbyId, LocalPlayer)
+	end)
+	if not ok then
+		Hub.SetStatus("Match", "Dead match: teleport failed; retrying in 15s")
+	end
+end
+function Hub.DeadMatchStep(now)
+	if Settings.DeadMatchGuard ~= true then
+		Hub.DeadMatch = nil
+		return
+	end
+	if game.PlaceId ~= Hub.MatchId or Hub.FinalSeen or Hub.SoloReturning then
+		Hub.DeadMatch = nil
+		return
+	end
+	local state = Hub.DeadMatchState()
+	if not state then
+		Hub.DeadMatch = nil
+		return
+	end
+	local low = state.Text:lower()
+	-- голосование за сложность и перерыв до первой волны — это ещё не баг
+	if low:find("voting", 1, true) or low:find("intermission", 1, true) then
+		Hub.DeadMatch = nil
+		return
+	end
+	if not state.Stuck then
+		Hub.DeadMatch = nil
+		return
+	end
+	local tracked = Hub.DeadMatch
+	if not tracked then
+		tracked = { Since = now }
+		Hub.DeadMatch = tracked
+	end
+	tracked.Health, tracked.MaxHealth, tracked.Mobs = state.Health, state.MaxHealth, state.Mobs
+	local waited = now - tracked.Since
+	if waited < Hub.DeadMatchTimeout() then
+		Hub.SetStatus(
+			"Match",
+			string.format(
+				"Wave 0 / 0 units / base %s: dead-match check %ds/%ds",
+				tostring(state.Health or "?"),
+				math.floor(waited),
+				Hub.DeadMatchTimeout()
+			)
+		)
+		return
+	end
+	if now < (Hub.Next.DeadMatch or 0) then
+		return
+	end
+	Hub.LeaveDeadMatch(now, tracked)
+end
+
 function Hub.ResultRewards()
 	local _0x734b27 = { Exp = 0, Crates = 0 }
 	local _I1I111llII = Hub.GUI("FinalUI/Content/Stats")
@@ -8823,6 +8964,26 @@ local l11ll111l1, _0x6b12 = pcall(function()
 			if not Settings.AutoLobby then
 				Hub.LeaveElevator()
 			end
+			Hub.SaveSettings()
+		end,
+	})
+	_aftbnmtqhqz:Toggle({
+		Title = "Leave Dead Match",
+		Desc = "Leaves to the lobby when a match stays on wave 0 with no units and a full base.",
+		Value = Settings.DeadMatchGuard,
+		Callback = function(_0xdead1)
+			Settings.DeadMatchGuard = _0xdead1 == true
+			Hub.DeadMatch = nil
+			Hub.SaveSettings()
+		end,
+	})
+	_aftbnmtqhqz:Slider({
+		Title = "Dead Match Timeout",
+		Desc = "How long wave 0 has to last before the hub gives up on the match.",
+		Step = 5,
+		Value = { Min = 20, Max = 300, Default = Settings.DeadMatchTimeout },
+		Callback = function(_0xdead2)
+			Settings.DeadMatchTimeout = math.clamp(math.floor(tonumber(_0xdead2) or 60), 20, 300)
 			Hub.SaveSettings()
 		end,
 	})
@@ -11459,6 +11620,7 @@ task.spawn(function()
 			local _jttbpjzkzu = os.clock()
 			Hub.TradingReturnStep(_jttbpjzkzu)
 			Hub.SoloGuard()
+			Hub.DeadMatchStep(_jttbpjzkzu)
 			local _0xe6108a7 = Hub.Final()
 			Hub.RoundStep(_0xe6108a7)
 			Hub.RefreshModifiers()
