@@ -8385,6 +8385,53 @@ do
 end
 Hub.LoadTimes = { StartedAt = os.clock() }
 _1llIII1lll.ProfileReady = os.clock()
+-- WindUI fetches its six icon packs from raw.githubusercontent.com while its
+-- own chunk is executing: lucide, solar, craft, geist, sfsymbols, gravity.
+-- That is a blocking game:HttpGet per pack, ~1.3 MB total, on every single
+-- execute -- measured 15-25 s of the startup, and the biggest part of it.
+-- So: rewrite those six calls to go through a disk cache in
+-- CameraTD_Macros/Icons before the chunk ever runs. The replacement is
+-- self-contained (no globals of ours), so it cannot break if the sandbox
+-- hides our names. If WindUI ever changes shape the substitution simply
+-- finds nothing and we fall back to the old behaviour.
+Hub.IconCacheDir = Hub.Folder .. "/Icons"
+function Hub.PatchWindUI(src)
+	if type(src) ~= "string" then
+		return src
+	end
+	if src:find("CTDICONCACHE", 1, true) then
+		return src
+	end
+	local dir = Hub.IconCacheDir .. "/"
+	local n = 0
+	local out = src:gsub('Get"(https://raw%.githubusercontent%.com/Footagesus/Icons/[^"]+)"', function(url)
+		local pack = url:match("/([%w_]+)/dist/Icons%.lua$")
+		if not pack then
+			return 'Get"' .. url .. '"'
+		end
+		n = n + 1
+		local path = dir .. pack .. ".lua"
+		return string.format(
+			'(function() --[[CTDICONCACHE]] local p=%q '
+				.. 'local ok,raw=pcall(function() if type(isfile)=="function" and isfile(p) then return readfile(p) end end) '
+				.. 'if ok and type(raw)=="string" and #raw>512 then return raw end '
+				.. 'local b=game:HttpGet(%q) '
+				.. 'if type(b)=="string" and #b>512 and type(writefile)=="function" then '
+				.. "pcall(function() if type(isfolder)=='function' and not isfolder(%q) then makefolder(%q) end end) "
+				.. "pcall(writefile,p,b) end return b end)()",
+			path,
+			url,
+			dir,
+			dir
+		)
+	end)
+	if n == 0 then
+		Hub.LoadTimes.IconsPatched = 0
+		return src
+	end
+	Hub.LoadTimes.IconsPatched = n
+	return out
+end
 function Hub.LoadWindUI()
 	local _0x5b2e2c90 = Hub.Folder .. "/WindUI.lua"
 	local _0xf393 = "https://raw.githubusercontent.com/Footagesus/WindUI/main/dist/main.lua"
@@ -8397,7 +8444,7 @@ function Hub.LoadWindUI()
 		if type(_I1lIlII1l) ~= "string" or _I1lIlII1l == "" then
 			return
 		end
-		local _0xe23b605 = loadstring(_I1lIlII1l)
+		local _0xe23b605 = loadstring(Hub.PatchWindUI(_I1lIlII1l))
 		if not _0xe23b605 then
 			return
 		end
@@ -8419,7 +8466,7 @@ function Hub.LoadWindUI()
 							return
 						end
 						local _0x3fa916, _0xd79a = pcall(game.HttpGet, game, _0xf393)
-						if _0x3fa916 and type(_0xd79a) == "string" and loadstring(_0xd79a) and Hub.Running then
+						if _0x3fa916 and type(_0xd79a) == "string" and #_0xd79a > 100000 and Hub.Running then
 							_1IIIIll11(_0xd79a)
 						end
 					end)
@@ -9185,6 +9232,268 @@ local l11ll111l1, _0x6b12 = pcall(function()
 			end
 		end,
 	})
+	_0xVALUES:Section({ Title = "Trade Lab" })
+	Hub.TradeLab = Hub.TradeLab or { Fake = {}, Live = false, Thread = nil, Dump = nil }
+
+	function Hub.TradeModule()
+		local _0xmod = Hub.Path(TweenService, "ModuleLoader/Client/UI/Trade")
+		if not _0xmod or not _0xmod:IsA("ModuleScript") then
+			return nil
+		end
+		local _0xok, _0xmod2 = pcall(require, _0xmod)
+		if not _0xok or type(_0xmod2) ~= "table" then
+			return nil
+		end
+		return _0xmod2
+	end
+
+	function Hub.AllUnitNames()
+		Hub.ConfigUnit("Cameraman")
+		local _0xout = {}
+		if type(Hub.Config) == "table" and type(Hub.Config.Towers) == "table" then
+			for _0xname in pairs(Hub.Config.Towers) do
+				_0xout[#_0xout + 1] = _0xname
+			end
+		end
+		table.sort(_0xout)
+		return _0xout
+	end
+
+	-- Оценка юнита: сперва внешний прайс-лист, иначе сумма всех апгрейдов.
+	-- Второе значение — пришла ли цена из прайса (иначе это просто цена в монетах).
+	function Hub.UnitValue(_0xname)
+		local _0xvalues = getgenv().CTDValues
+		if _0xvalues then
+			local _0xok, _0xprice = pcall(function()
+				if type(_0xvalues.price) == "function" then
+					return _0xvalues.price(_0xname)
+				end
+				if type(_0xvalues.prices) == "table" then
+					local _0xrow = _0xvalues.prices[_0xname]
+					if type(_0xrow) == "table" then
+						return _0xrow.Value or _0xrow.value
+					end
+					if type(_0xrow) == "number" then
+						return _0xrow
+					end
+				end
+				return nil
+			end)
+			if _0xok and tonumber(_0xprice) then
+				return tonumber(_0xprice), true
+			end
+		end
+		local _0xcfg = Hub.ConfigUnit(_0xname)
+		if type(_0xcfg) ~= "table" or type(_0xcfg.Upgrades) ~= "table" then
+			return 0, false
+		end
+		local _0xtotal = 0
+		for _0x = 1, #_0xcfg.Upgrades do
+			_0xtotal = _0xtotal + (tonumber(_0xcfg.Upgrades[_0x].Price) or 0)
+		end
+		return _0xtotal, false
+	end
+
+	-- Разбор одной стороны оффера: список юнитов с ценой и сумма.
+	-- Один предмет оффера: юнит по прайсу, ящик/предмет — как есть.
+	function Hub.OfferItemLine(_0xitem)
+		local _0xname, _0xkind
+		if type(_0xitem) == "table" then
+			_0xname = _0xitem.Name or _0xitem.Id
+			_0xkind = _0xitem.ItemType or _0xitem.Type
+		else
+			_0xname = _0xitem
+		end
+		_0xname = tostring(_0xname)
+		_0xkind = _0xkind and tostring(_0xkind) or "Tower"
+		if _0xkind == "Tower" then
+			local _0xvalue = Hub.UnitValue(_0xname)
+			return string.format("%s  [%s]", _0xname, tostring(math.floor(_0xvalue))), _0xvalue
+		end
+		return string.format("%s  [%s]", _0xname, _0xkind:lower()), 0
+	end
+
+	-- Одна сторона оффера: массив Items внутри Player1 / Player2.
+	function Hub.OfferSummary(_0xside)
+		local _0xlines, _0xtotal = {}, 0
+		if type(_0xside) ~= "table" then
+			return _0xlines, _0xtotal, 0
+		end
+		local _0xitems = type(_0xside.Items) == "table" and _0xside.Items or {}
+		for _0x = 1, #_0xitems do
+			local _0xline, _0xvalue = Hub.OfferItemLine(_0xitems[_0x])
+			_0xtotal = _0xtotal + (_0xvalue or 0)
+			_0xlines[#_0xlines + 1] = _0xline
+		end
+		return _0xlines, _0xtotal, #_0xlines
+	end
+
+	-- Кто чья сторона: Player1 / Player2, userId лежит внутри каждого.
+	function Hub.TradeSides(_0xdata)
+		local _0xme = LocalPlayer.UserId
+		local function _0xuid(_0xp)
+			if type(_0xp) ~= "table" then
+				return nil
+			end
+			if _0xp.UserId then
+				return tonumber(_0xp.UserId)
+			end
+			local _0xpl = _0xp.Player
+			if typeof(_0xpl) == "Instance" and _0xpl:IsA("Player") then
+				return _0xpl.UserId
+			end
+			return nil
+		end
+		local _0xp1, _0xp2 = _0xdata.Player1, _0xdata.Player2
+		if _0xuid(_0xp1) == _0xme then
+			return _0xp1, _0xp2
+		end
+		if _0xuid(_0xp2) == _0xme then
+			return _0xp2, _0xp1
+		end
+		return nil, nil
+	end
+
+	function Hub.TradeLabRender()
+		local _0xtrade = Hub.TradeModule()
+		local _0xdata = _0xtrade and _0xtrade.CurrentTradeData
+		if type(_0xdata) ~= "table" then
+			return "No trade open. Open one and this fills in."
+		end
+		local _0xmine, _0xtheirs = Hub.TradeSides(_0xdata)
+		local _0xparts = {}
+		_0xparts[#_0xparts + 1] = string.format("state=%s revision=%s", tostring(_0xdata.State), tostring(_0xdata.Revision))
+		local _0xmyTotal, _0xtheirTotal = 0, 0
+		if _0xmine then
+			local _0xlines, _0xtotal = Hub.OfferSummary(_0xmine)
+			_0xmyTotal = _0xtotal
+			_0xparts[#_0xparts + 1] = string.format("YOU GIVE (%d) = %d", #_0xlines, math.floor(_0xtotal))
+			for _0x = 1, math.min(#_0xlines, 8) do
+				_0xparts[#_0xparts + 1] = "  " .. _0xlines[_0x]
+			end
+		end
+		if _0xtheirs then
+			local _0xlines, _0xtotal = Hub.OfferSummary(_0xtheirs)
+			_0xtheirTotal = _0xtotal
+			_0xparts[#_0xparts + 1] = string.format("YOU GET (%d) = %d", #_0xlines, math.floor(_0xtotal))
+			for _0x = 1, math.min(#_0xlines, 8) do
+				_0xparts[#_0xparts + 1] = "  " .. _0xlines[_0x]
+			end
+		end
+		local _0xnet = _0xtheirTotal - _0xmyTotal
+		_0xparts[#_0xparts + 1] = string.format("NET %+d %s", math.floor(_0xnet), _0xnet >= 0 and "(you win)" or "(you lose)")
+		return table.concat(_0xparts, "\n")
+	end
+
+	Hub.Widgets.TradeLab = _0xVALUES:Paragraph({
+		Title = "Trade Lab",
+		Desc = "Reads the open trade and prices both sides. Nothing is sent to the server.",
+	})
+	_0xVALUES:Toggle({
+		Title = "Read Live Trade",
+		Desc = "Every second, price the trade you have open. Read only, no remotes.",
+		Value = Hub.TradeLab.Live == true,
+		Callback = function(_0xon)
+			Hub.TradeLab.Live = _0xon == true
+			if Hub.TradeLab.Thread then
+				task.cancel(Hub.TradeLab.Thread)
+				Hub.TradeLab.Thread = nil
+			end
+			if Hub.TradeLab.Live then
+				Hub.TradeLab.Thread = task.spawn(function()
+					while Hub.TradeLab.Live do
+						if Hub.Widgets.TradeLab then
+							Hub.Widgets.TradeLab:SetDesc(Hub.TradeLabRender())
+						end
+						task.wait(1)
+					end
+				end)
+			end
+		end,
+	})
+	_0xVALUES:Button({
+		Title = "Dump Trade Payload",
+		Icon = "download",
+		Callback = function()
+			local _0xtrade = Hub.TradeModule()
+			local _0xdata = _0xtrade and _0xtrade.CurrentTradeData
+			if type(_0xdata) ~= "table" then
+				Hub.SetStatus("Values", "No trade open.")
+				return
+			end
+			local _0xlines = {}
+			local function _0xwalk(_0xvalue, _0xpath, _0xdepth)
+				if _0xdepth > 4 then
+					return
+				end
+				if type(_0xvalue) ~= "table" then
+					_0xlines[#_0xlines + 1] = _0xpath .. " = " .. tostring(_0xvalue)
+					return
+				end
+				for _0xkey, _0xinner in pairs(_0xvalue) do
+					_0xwalk(_0xinner, _0xpath .. "." .. tostring(_0xkey), _0xdepth + 1)
+				end
+			end
+			_0xwalk(_0xdata, "trade", 0)
+			writefile("ctd_trade_dump.txt", table.concat(_0xlines, "\n"))
+			Hub.SetStatus("Values", "Payload dumped: " .. tostring(#_0xlines) .. " fields.")
+		end,
+	})
+	_0xVALUES:Dropdown({
+		Title = "Sandbox Unit",
+		Desc = "Any unit in the game, owned or not. Builds a fake offer on your screen only.",
+		Values = Hub.AllUnitNames(),
+		Value = Hub.TradeLab.Pick,
+		Multi = false,
+		Callback = function(_0xpick)
+			Hub.TradeLab.Pick = tostring(_0xpick)
+		end,
+	})
+	_0xVALUES:Button({
+		Title = "Add To Fake Offer",
+		Icon = "plus",
+		Callback = function()
+			local _0xname = Hub.TradeLab.Pick
+			if not _0xname then
+				Hub.SetStatus("Values", "Pick a unit first.")
+				return
+			end
+			Hub.TradeLab.Fake[#Hub.TradeLab.Fake + 1] = _0xname
+			Hub.TradeLabShow()
+		end,
+	})
+	_0xVALUES:Button({
+		Title = "Clear Fake Offer",
+		Icon = "trash-2",
+		Callback = function()
+			Hub.TradeLab.Fake = {}
+			Hub.TradeLabShow()
+		end,
+	})
+	Hub.Widgets.TradeFake = _0xVALUES:Paragraph({
+		Title = "Fake Offer",
+		Desc = "Empty.",
+	})
+
+	function Hub.TradeLabShow()
+		local _0xfake = Hub.TradeLab.Fake
+		if #_0xfake == 0 then
+			if Hub.Widgets.TradeFake then
+				Hub.Widgets.TradeFake:SetDesc("Empty.")
+			end
+			return
+		end
+		local _0xtotal, _0xlines = 0, {}
+		for _0x = 1, #_0xfake do
+			local _0xvalue = Hub.UnitValue(_0xfake[_0x])
+			_0xtotal = _0xtotal + _0xvalue
+			_0xlines[#_0xlines + 1] = string.format("%s  [%s]", _0xfake[_0x], tostring(math.floor(_0xvalue)))
+		end
+		_0xlines[#_0xlines + 1] = string.format("TOTAL %d over %d units", math.floor(_0xtotal), #_0xfake)
+		if Hub.Widgets.TradeFake then
+			Hub.Widgets.TradeFake:SetDesc(table.concat(_0xlines, "\n"))
+		end
+	end
 	_olaavxnfnlzmg:Section({ Title = "Pre-match Vote" })
 	_olaavxnfnlzmg:Dropdown({
 		Title = "Difficulty",
