@@ -19,7 +19,7 @@ from push import vault_token, sync_sources, FILE  # noqa: E402
 OWNER = "BlackSoougy"
 REPO = "cameraman-td-hub"
 BRANCH = "main"
-MESSAGE = "add passive match observer and the hard 2x wave-by-wave macro"
+MESSAGE = "macro: sell refund is 50% of total invested, rework farm economics"
 
 
 def main():
