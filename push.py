@@ -118,7 +118,7 @@ def vault_token(target="git:https://github.com"):
 
 
 SRC_DIR = os.path.join(os.path.dirname(HERE), "ctd_hub")
-PUBLISH = ("CTD_Hub.luau", "CTD_Values.luau", "CTD_Observer.luau", "MACRO_HARD_2X.md")
+PUBLISH = ("CTD_Hub.luau", "CTD_Values.luau", "CTD_Observer.luau", "MACRO_HARD_2X.md", "NIGHTMARE_FAST.md")
 
 
 def sync_sources():

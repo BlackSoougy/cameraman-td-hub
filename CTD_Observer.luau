@@ -177,6 +177,7 @@ local function closeWave()
 	local r = S.waveRow
 	r.cashEnd = readCash()
 	r.dur = os.clock() - r.t0
+	S.lastEnd = os.clock()
 	-- группируем спавны: Name×count(hp)
 	local order, agg = {}, {}
 	for _, sp in ipairs(r.spawns) do
@@ -190,8 +191,13 @@ local function closeWave()
 	for _, sp in ipairs(order) do
 		parts[#parts + 1] = sp .. "x" .. agg[sp]
 	end
+	local nSpawn = #r.spawns
+	local gap = 0
+	if r.firstSpawn and r.lastSpawn and nSpawn > 1 then
+		gap = (r.lastSpawn - r.firstSpawn) / (nSpawn - 1)
+	end
 	w(string.format(
-		"WAVE %d END dur=%.1fs cash %d->%d income=%d spend=%d kills=%d leaks=%d | %s",
+		"WAVE %d END dur=%.1fs cash %d->%d income=%d spend=%d kills=%d leaks=%d | %s | peak=%d gap=%.3fs",
 		r.wave,
 		r.dur,
 		r.cashStart or 0,
@@ -200,7 +206,9 @@ local function closeWave()
 		r.spend or 0,
 		r.kills or 0,
 		r.leaks or 0,
-		table.concat(parts, " ")
+		table.concat(parts, " "),
+		r.peak or 0,
+		gap
 	))
 	S.waveRow = nil
 	S.waveLog = S.waveLog or {}
@@ -219,8 +227,10 @@ local function openWave(wave)
 		leaks = 0,
 		income = 0,
 		spend = 0,
+		peak = 0,
 	}
-	w(string.format("WAVE %d START cash=%d", wave, S.waveRow.cashStart))
+	local gapPrev = S.lastEnd and (os.clock() - S.lastEnd) or 0
+	w(string.format("WAVE %d START cash=%d prevgap=%.2fs", wave, S.waveRow.cashStart, gapPrev))
 end
 
 local function finalize(rec, how, reward, baseDelta)
@@ -444,6 +454,8 @@ task.spawn(function()
 							tracked[m] = rec
 							if S.waveRow then
 								S.waveRow.spawns[#S.waveRow.spawns + 1] = name .. "(" .. tostring(emax or "?") .. "hp)"
+								S.waveRow.firstSpawn = S.waveRow.firstSpawn or rec.t0
+								S.waveRow.lastSpawn = rec.t0
 							end
 						else
 							local name, ehp, emax, pos = readEnemy(m)
@@ -471,6 +483,16 @@ task.spawn(function()
 						end
 					end
 				end
+			end
+
+			-- пик одновременно живых: если он упирается в интервал спавна,
+			-- волна ждёт сервер, а не твой урон
+			local aliveNow = 0
+			for _ in pairs(seen) do
+				aliveNow = aliveNow + 1
+			end
+			if S.waveRow and aliveNow > (S.waveRow.peak or 0) then
+				S.waveRow.peak = aliveNow
 			end
 
 			-- умершие в этом кадре: делим дельту денег между ними

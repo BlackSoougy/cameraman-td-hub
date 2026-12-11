@@ -19,7 +19,7 @@ from push import vault_token, sync_sources, FILE  # noqa: E402
 OWNER = "BlackSoougy"
 REPO = "cameraman-td-hub"
 BRANCH = "main"
-MESSAGE = "macro: sell refund is 50% of total invested, rework farm economics"
+MESSAGE = "nightmare: full wave profile, dps ceiling, fastest plan"
 
 
 def main():
