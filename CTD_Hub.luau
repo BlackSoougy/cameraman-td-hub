@@ -74,7 +74,48 @@ function Hub.AssertBrand(_II1lIl111)
 	error("Camera TD Hub attribution check failed", 0)
 end
 Hub.KnownCosts = {}
-Hub.FPSOriginal = setmetatable({}, { __mode = "k" })
+-- Оригиналы живут в getgenv, а не в экземпляре хаба: иначе после перезапуска
+-- хаба в том же месте новые «оригиналы» записываются уже испорченными.
+-- Таблица ОБЫЧНАЯ, без __mode="k": со слабыми ключами сборщик мусора тихо
+-- выкидывал записи по частям мира (на них никто в Lua не ссылается), и
+-- выключение FPS Boost возвращало только горстку объектов.
+Hub.FPSOriginal = Environment.__CameraTDFPSOriginal
+if type(Hub.FPSOriginal) ~= "table" or (getmetatable(Hub.FPSOriginal) or {}).__mode ~= nil then
+	Hub.FPSOriginal = {}
+	Environment.__CameraTDFPSOriginal = Hub.FPSOriginal
+end
+-- Убирает записи по объектам, которых уже нет в игре: обычная таблица держит
+-- их иначе до перезапуска хаба.
+-- ВАЖНО: объект может быть временно без родителя (аксессуар персонажа
+-- переподвешивается при респавне). Если выкинуть запись сразу, объект потом
+-- вернётся уже испорченным и SmoothPlastic запишется ему как «оригинал» —
+-- именно так эффекты и оставались после выключения. Поэтому даём грейс.
+Hub.PruneGrace = 6
+function Hub.PruneOriginals(t)
+	local now = os.clock()
+	local seen = Hub.PruneSeen
+	if type(seen) ~= "table" then
+		seen = {}
+		Hub.PruneSeen = seen
+	end
+	for obj in pairs(t) do
+		local alive = false
+		pcall(function()
+			alive = obj:IsDescendantOf(game)
+		end)
+		if alive then
+			seen[obj] = nil
+		else
+			local since = seen[obj]
+			if since and now - since >= Hub.PruneGrace then
+				t[obj] = nil
+				seen[obj] = nil
+			elseif not since then
+				seen[obj] = now
+			end
+		end
+	end
+end
 local Players = game:GetService("Players")
 local TweenService = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -4983,29 +5024,6 @@ function Hub.StartPlayback()
 	end)
 	return true
 end
-function Hub.TradingReturnStep(_0x23631229)
-	if
-		game.PlaceId ~= Hub.TradingId
-		or not Settings.AutoPlayback
-		or not Hub.Running
-		or Hub.Teleporting
-		or Hub.TradingReturnBusy
-		or _0x23631229 < (Hub.Next.TradingReturn or 0)
-	then
-		return
-	end
-	Hub.Next.TradingReturn = _0x23631229 + 15
-	Hub.TradingReturnBusy = true
-	local _0x024080, _faatxye = pcall(function()
-		Hub.QueueTeleport()
-		game:GetService("TeleportService"):Teleport(Hub.LobbyId, LocalPlayer)
-	end)
-	Hub.TradingReturnBusy = false
-	Hub.SetStatus(
-		"Lobby",
-		_0x024080 and "Auto Playback: returning from Trading Plaza" or "Trading Plaza return failed; retrying in 15s"
-	)
-end
 function Hub.AutoPlaybackStep(_0xec44fb4b, _0xad6f4a6)
 	if
 		_0xec44fb4b
@@ -6487,7 +6505,11 @@ function Hub.Visual()
 		_1lIl1I1llI.Parent = _0xec17e
 	end
 end
-Hub.VisualOriginal = setmetatable({}, { __mode = "k" })
+Hub.VisualOriginal = Environment.__CameraTDVisualOriginal
+if type(Hub.VisualOriginal) ~= "table" or (getmetatable(Hub.VisualOriginal) or {}).__mode ~= nil then
+	Hub.VisualOriginal = {}
+	Environment.__CameraTDVisualOriginal = Hub.VisualOriginal
+end
 function Hub.CombatVisualScope(_lll1l111I1I)
 	local _0xf81fe90e, _0xed92 = false, false
 	local l1IlI11II1I11 = _lll1l111I1I
@@ -6567,7 +6589,8 @@ function Hub.CombatVisualObject(_0x8fa9e113)
 	end
 end
 function Hub.RestoreCombatVisuals()
-	for _marraxew, _0x8992552 in pairs(Hub.VisualOriginal) do
+	local originals = Hub.VisualOriginal
+	for _marraxew, _0x8992552 in pairs(originals) do
 		for _l1II1Il, _0x892ce in pairs(_0x8992552) do
 			pcall(function()
 				if
@@ -6589,7 +6612,11 @@ function Hub.RestoreCombatVisuals()
 			end)
 		end
 	end
-	Hub.VisualOriginal = setmetatable({}, { __mode = "k" })
+	-- Чистим на месте: таблица общая через getgenv, подменять её нельзя, иначе
+	-- следующий экземпляр хаба останется без оригиналов.
+	for _marraxew in pairs(originals) do
+		originals[_marraxew] = nil
+	end
 end
 function Hub.SetRemoveVisuals(_wnbxiwygoige)
 	Hub.VisualGeneration = (Hub.VisualGeneration or 0) + 1
@@ -6755,6 +6782,7 @@ function Hub.FPS(_0xcd795)
 		_0xcd795 and "Disabling effects, shadows and post-processing" or "Original effects and shadows restored"
 	)
 	if _0xcd795 then
+		Hub.PruneOriginals(Hub.FPSOriginal)
 		Hub.FPSSet(Lighting, "GlobalShadows", false)
 		task.spawn(function()
 			local _0x00b33498 = Workspace:GetDescendants()
@@ -6775,14 +6803,24 @@ function Hub.FPS(_0xcd795)
 		end)
 	else
 		Hub.FPSQueue = nil
-		for _0x8aa59d, _fvjynkwscw in pairs(Hub.FPSOriginal) do
-			for _0x46d3, _pifexgtif in pairs(_fvjynkwscw) do
+		local originals = Hub.FPSOriginal
+		local objects = {}
+		for _0x8aa59d in pairs(originals) do
+			objects[#objects + 1] = _0x8aa59d
+		end
+		for _, _0x8aa59d in ipairs(objects) do
+			for _0x46d3, _pifexgtif in pairs(originals[_0x8aa59d]) do
 				pcall(function()
 					_0x8aa59d[_0x46d3] = _pifexgtif
 				end)
 			end
+			originals[_0x8aa59d] = nil
 		end
-		Hub.FPSOriginal = setmetatable({}, { __mode = "k" })
+		-- Тень выключаем только мы, и «оригиналом» могло записаться уже наше
+		-- false (хаб перезапустили с выключенной тенью). В Camera TD она была.
+		pcall(function()
+			Lighting.GlobalShadows = true
+		end)
 		if Hub.Running and Settings.RemoveVisuals then
 			for _nuefbysnqwmxj in pairs(Hub.VisualOriginal) do
 				Hub.CombatVisualObject(_nuefbysnqwmxj)
@@ -10769,6 +10807,10 @@ local II11lIlIl = pcall(function()
 end)
 if Settings.FPSBoost then
 	Hub.FPS(true)
+elseif next(Hub.FPSOriginal) ~= nil then
+	-- Прошлый экземпляр не успел вернуть эффекты (перезапуск хаба в том же
+	-- месте). Догоняем по сохранённым оригиналам, иначе мир остаётся немым.
+	Hub.FPS(false)
 end
 Hub.SetRemoveVisuals(Settings.RemoveVisuals)
 _1llIII1lll.FPSReady = os.clock()
@@ -10803,7 +10845,6 @@ task.spawn(function()
 		local lI1lI1I1l1I, _zu_qqbh = pcall(function()
 			Hub.BindRemotes()
 			local _jttbpjzkzu = os.clock()
-			Hub.TradingReturnStep(_jttbpjzkzu)
 			Hub.SoloGuard()
 			Hub.DeadMatchStep(_jttbpjzkzu)
 			local _0xe6108a7 = Hub.Final()
