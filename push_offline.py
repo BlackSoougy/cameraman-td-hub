@@ -19,7 +19,7 @@ from push import vault_token, sync_sources, FILE  # noqa: E402
 OWNER = "BlackSoougy"
 REPO = "cameraman-td-hub"
 BRANCH = "main"
-MESSAGE = "fix fps boost not reverting, remove trading plaza auto-return"
+MESSAGE = "add passive match observer and the hard 2x wave-by-wave macro"
 
 
 def main():
