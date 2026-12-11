@@ -19,7 +19,7 @@ from push import vault_token, sync_sources, FILE  # noqa: E402
 OWNER = "BlackSoougy"
 REPO = "cameraman-td-hub"
 BRANCH = "main"
-MESSAGE = "nightmare: full wave profile, dps ceiling, fastest plan"
+MESSAGE = "nightmare: split aoe/splash/piercing, mixed loadout, 500s plan"
 
 
 def main():
