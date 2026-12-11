@@ -19,7 +19,7 @@ from push import vault_token, sync_sources, FILE  # noqa: E402
 OWNER = "BlackSoougy"
 REPO = "cameraman-td-hub"
 BRANCH = "main"
-MESSAGE = "match: leave to lobby when a match is stuck on wave 0 with no units"
+MESSAGE = "remove auto trader, trade lab, placeanywhere and free placement"
 
 
 def main():

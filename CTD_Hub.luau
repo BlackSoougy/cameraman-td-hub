@@ -139,10 +139,6 @@ local Settings = {
 	OpenCrateName = "Exclusive Turkey Crate",
 	OpenCrateAmount = 1,
 	CrateDelay = 2,
-	ClosePlacement = false,
-	UnlockPlacement = false,
-	IgnoreLimits = false,
-	AllowOverlap = false,
 	PlacementUnit = "",
 	PackCount = 10,
 	FPSBoost = false,
@@ -415,7 +411,6 @@ local I18N = {
 		["Auto Skip Waves"] = "Авто-пропуск волн",
 		["Auto Speed Scale"] = "Авто-скорость",
 		["Auto Summon"] = "Авто-призыв",
-		["Auto Trader"] = "Авто-трейдер",
 		["Auto Upgrade"] = "Авто-улучшение",
 		["Auto Vote Difficulty"] = "Авто-голос за сложность",
 		["Auto return off | matches played: 0"] = "Авто-возврат выкл | матчей сыграно: 0",
@@ -425,7 +420,6 @@ local I18N = {
 		["Automation"] = "Автоматизация",
 		["Black Screen"] = "Чёрный экран",
 		["Black overlay with a visible Disable button. Turns off 3D rendering when supported."] = "Чёрный оверлей с кнопкой отключения. Отключает 3D-рендер, если поддерживается.",
-		["Block Unpriced Units"] = "Блок юнитов без цены",
 		["Buy "] = "Купить ",
 		["Buy Amount"] = "Сколько купить",
 		["Camera TD Match Report"] = "Отчёт о матче Camera TD",
@@ -439,7 +433,6 @@ local I18N = {
 		["Create Macro"] = "Создать макрос",
 		["Create New Macro"] = "Новый макрос",
 		["Cross-check the trade window against the server state before every action. Refuses when they disagree."] = "Сверяет окно трейда с состоянием сервера перед каждым действием. Отказывается, если они расходятся.",
-		["Decline When Worse"] = "Отклонять при ухудшении",
 		["Delete Selected Macro"] = "Удалить выбранный макрос",
 		["Difficulty"] = "Сложность",
 		["Discord Webhook"] = "Discord вебхук",
@@ -472,7 +465,6 @@ local I18N = {
 		["Language"] = "Язык",
 		["Language saved. Restarting the hub..."] = "Язык сохранён. Перезапуск хаба...",
 		["Language: English"] = "Язык: English",
-		["Live (press buttons)"] = "Вживую (жать кнопки)",
 		["Live match"] = "Идёт матч",
 		["Lobby"] = "Лобби",
 		["Lobby Join Cooldown"] = "Пауза перед входом в лобби",
@@ -489,9 +481,6 @@ local I18N = {
 		["Matches"] = "Матчи",
 		["Matches Before Return"] = "Матчей до возврата",
 		["Method"] = "Способ",
-		["Min Profit %"] = "Мин. прибыль %",
-		["Min Profit Gems"] = "Мин. прибыль гемов",
-		["Min Profit Value"] = "Мин. прибыль Value",
 		["Minimum number of players required to start the match."] = "Минимум игроков для старта матча.",
 		["Misc"] = "Разное",
 		["Modifier"] = "Модификатор",
@@ -515,14 +504,9 @@ local I18N = {
 		["Percent of what you give. +20 means you must receive 20% more Value than you hand over."] = "Процент от того, что ты отдаёшь. +20 значит получить на 20% больше Value, чем отдаёшь.",
 		["Performance"] = "Производительность",
 		["Ping this user for Godly summons."] = "Пингует этого юзера при Godly-призыве.",
-		["PlaceAnywhere (ONLY ON PATH NOT STACK)"] = "PlaceAnywhere (ТОЛЬКО НА ПУТИ, НЕ В СТОПКУ)",
 		["Placement Range"] = "Радиус расстановки",
-		["Free Placement"] = "Свободная расстановка",
-		["Unlock Placement"] = "Снять запреты расстановки",
 		["Removes the game's own spot checks: on the path, on the edge, or straight into another troop. The server still decides."] = "Убирает проверки игры: на путь, на край площадки, вплотную в другую башню. Последнее слово всё равно за сервером.",
-		["Ignore Tower Limits"] = "Игнорировать лимиты башен",
 		["Drops the 15 tower cap and every per-troop placement limit on the client."] = "Снимает общий лимит 15 башен и лимит на каждый юнит на клиенте.",
-		["Allow Overlap"] = "Разрешить наложение",
 		["Dense Pack also tries spots that overlap a standing troop. The server rejects most of them."] = "Плотная упаковка пробует и места внахлёст. Сервер большинство таких отклоняет.",
 		["Placement Troop"] = "Юнит для расстановки",
 		["Which equipped troop the two buttons below place."] = "Кого ставят две кнопки ниже.",
@@ -552,8 +536,6 @@ local I18N = {
 		["Refuse trades that contain units missing from the price list entirely (badge shows ?)."] = "Отклонять трейды, где есть юниты, которых нет в прайсе (плашка ?).",
 		["Remove Visual"] = "Убрать эффекты",
 		["Remove Visual Method"] = "Способ удаления эффектов",
-		["Requests go out non-stop while Auto Trader is on. Shows what it is doing right now."] = "Запросы идут без остановки, пока включён Авто-трейдер. Показывает, что он делает сейчас.",
-		["Require"] = "Требовать",
 		["Saves your choice. Re-execute the hub so every label is rebuilt in that language."] = "Сохраняет выбор. Перезапусти хаб, чтобы все подписи собрались на этом языке.",
 		["Rescan Cards Now"] = "Пересканировать карточки",
 		["RightShift toggles the menu"] = "RightShift открывает меню",
@@ -570,7 +552,6 @@ local I18N = {
 		["Speed Scale"] = "Скорость игры",
 		["State: Idle"] = "Состояние: простой",
 		["Stop Auto Skip At"] = "Пауза авто-пропуска на волнах",
-		["Strict Verify"] = "Строгая сверка",
 		["Summon Delay"] = "Задержка призыва",
 		["Time: recorded timeline. Hybrid: wave + recorded timing. Money: current funds. All wait for server confirmation."] = "Time: записанный таймлайн. Hybrid: волна + записанное время. Money: текущие деньги. Всё ждёт подтверждения сервера.",
 		["Tracked Missions"] = "Отслеживаемые миссии",
@@ -620,7 +601,6 @@ local I18N = {
 		["Auto Skip Waves"] = "Авто-пропуск хвиль",
 		["Auto Speed Scale"] = "Авто-швидкість",
 		["Auto Summon"] = "Авто-виклик",
-		["Auto Trader"] = "Авто-трейдер",
 		["Auto Upgrade"] = "Авто-покращення",
 		["Auto Vote Difficulty"] = "Авто-голос за складність",
 		["Auto return off | matches played: 0"] = "Авто-повернення вимк | матчів зіграно: 0",
@@ -630,7 +610,6 @@ local I18N = {
 		["Automation"] = "Автоматизація",
 		["Black Screen"] = "Чорний екран",
 		["Black overlay with a visible Disable button. Turns off 3D rendering when supported."] = "Чорний оверлей з кнопкою вимкнення. Вимикає 3D-рендер, якщо підтримується.",
-		["Block Unpriced Units"] = "Блок юнітів без ціни",
 		["Buy "] = "Купити ",
 		["Buy Amount"] = "Скільки купити",
 		["Camera TD Match Report"] = "Звіт про матч Camera TD",
@@ -644,7 +623,6 @@ local I18N = {
 		["Create Macro"] = "Створити макрос",
 		["Create New Macro"] = "Новий макрос",
 		["Cross-check the trade window against the server state before every action. Refuses when they disagree."] = "Звіряє вікно трейду зі станом сервера перед кожною дією. Відмовляється, якщо вони розходяться.",
-		["Decline When Worse"] = "Відхиляти при погіршенні",
 		["Delete Selected Macro"] = "Видалити обраний макрос",
 		["Difficulty"] = "Складність",
 		["Discord Webhook"] = "Discord вебхук",
@@ -677,7 +655,6 @@ local I18N = {
 		["Language"] = "Мова",
 		["Language saved. Restarting the hub..."] = "Мову збережено. Перезапуск хабу...",
 		["Language: English"] = "Мова: English",
-		["Live (press buttons)"] = "Наживо (тиснути кнопки)",
 		["Live match"] = "Триває матч",
 		["Lobby"] = "Лобі",
 		["Lobby Join Cooldown"] = "Пауза перед входом у лобі",
@@ -694,9 +671,6 @@ local I18N = {
 		["Matches"] = "Матчі",
 		["Matches Before Return"] = "Матчів до повернення",
 		["Method"] = "Спосіб",
-		["Min Profit %"] = "Мін. прибуток %",
-		["Min Profit Gems"] = "Мін. прибуток гемів",
-		["Min Profit Value"] = "Мін. прибуток Value",
 		["Minimum number of players required to start the match."] = "Мінімум гравців для старту матчу.",
 		["Misc"] = "Різне",
 		["Modifier"] = "Модифікатор",
@@ -720,14 +694,9 @@ local I18N = {
 		["Percent of what you give. +20 means you must receive 20% more Value than you hand over."] = "Відсоток від того, що ти віддаєш. +20 означає отримати на 20% більше Value, ніж віддаєш.",
 		["Performance"] = "Продуктивність",
 		["Ping this user for Godly summons."] = "Пінгує цього юзера при Godly-виклику.",
-		["PlaceAnywhere (ONLY ON PATH NOT STACK)"] = "PlaceAnywhere (ТІЛЬКИ НА ШЛЯХУ, НЕ В СТОС)",
 		["Placement Range"] = "Радіус розстановки",
-		["Free Placement"] = "Вільна розстановка",
-		["Unlock Placement"] = "Зняти заборони розстановки",
 		["Removes the game's own spot checks: on the path, on the edge, or straight into another troop. The server still decides."] = "Прибирає перевірки гри: на шлях, на край майданчика, впритул у іншу вежу. Останнє слово все одно за сервером.",
-		["Ignore Tower Limits"] = "Ігнорувати ліміти веж",
 		["Drops the 15 tower cap and every per-troop placement limit on the client."] = "Знімає загальний ліміт 15 веж і ліміт на кожен юніт на клієнті.",
-		["Allow Overlap"] = "Дозволити накладання",
 		["Dense Pack also tries spots that overlap a standing troop. The server rejects most of them."] = "Щільна упаковка пробує й місця внакладку. Сервер більшість таких відхиляє.",
 		["Placement Troop"] = "Юніт для розстановки",
 		["Which equipped troop the two buttons below place."] = "Кого ставлять дві кнопки нижче.",
@@ -757,8 +726,6 @@ local I18N = {
 		["Refuse trades that contain units missing from the price list entirely (badge shows ?)."] = "Відхиляти трейди, де є юніти, яких немає в прайсі (плашка ?).",
 		["Remove Visual"] = "Прибрати ефекти",
 		["Remove Visual Method"] = "Спосіб видалення ефектів",
-		["Requests go out non-stop while Auto Trader is on. Shows what it is doing right now."] = "Запити йдуть без зупинки, поки увімкнено Авто-трейдер. Показує, що він робить зараз.",
-		["Require"] = "Вимагати",
 		["Saves your choice. Re-execute the hub so every label is rebuilt in that language."] = "Зберігає вибір. Перезапусти хаб, щоб усі підписи зібралися цією мовою.",
 		["Rescan Cards Now"] = "Пересканувати картки",
 		["RightShift toggles the menu"] = "RightShift відкриває меню",
@@ -775,7 +742,6 @@ local I18N = {
 		["Speed Scale"] = "Швидкість гри",
 		["State: Idle"] = "Стан: простій",
 		["Stop Auto Skip At"] = "Пауза авто-пропуску на хвилях",
-		["Strict Verify"] = "Сувора звірка",
 		["Summon Delay"] = "Затримка виклику",
 		["Time: recorded timeline. Hybrid: wave + recorded timing. Money: current funds. All wait for server confirmation."] = "Time: записаний таймлайн. Hybrid: хвиля + записаний час. Money: поточні гроші. Усе чекає підтвердження сервера.",
 		["Tracked Missions"] = "Відстежувані місії",
@@ -1311,10 +1277,6 @@ function Hub.RoundStep(_0x2868)
 	Hub.ClearAutoVisual()
 	_nkejfjww_.HydrateAt, _nkejfjww_.HydrateAttempts = nil, nil
 	Hub.ReportRuntime, Hub.ReportStartedAt, Hub.ReportEndedAt = {}, nil, nil
-	if Hub.Close then
-		Hub.Close.ClickSerial = Hub.Close.ClickSerial + 1
-		Hub.Close.LastSend = nil
-	end
 	Hub.SetStatus("Macro", "New replay round: ready")
 	return true
 end
@@ -7592,239 +7554,12 @@ function Hub.WebhookStep(_0x1e95, _ppxwxspyztym)
 	end
 	return not _I11lll11IlIl.Pending or os.clock() - _I11lll11IlIl.SendAt >= 8
 end
-Hub.Close = { Enabled = false, Hitboxes = {}, SendSerial = 0, ClickSerial = 0, LastClickAt = -10 }
-function Hub.CloseRefresh()
-	local _pmsetjcoihf = Hub.Close
-	_pmsetjcoihf.TowerRoot, _pmsetjcoihf.PathRoot =
-		Hub.Path(Workspace, "Game/Towers"), Hub.Path(Workspace, "Game/Paths")
-	local I1ll1ll11 = Hub.Path(Workspace, "Game/PlacingTowers")
-	_pmsetjcoihf.Preview, _pmsetjcoihf.Hitboxes = nil, {}
-	if I1ll1ll11 then
-		for _vcawqhhdcqz, _knq_zczaxcl in ipairs(I1ll1ll11:GetChildren()) do
-			local _l1ll1I1l1 = _knq_zczaxcl:FindFirstChild("SpawningHitbox", true)
-			if _l1ll1I1l1 then
-				_pmsetjcoihf.Hitboxes[_l1ll1I1l1] = true
-				_pmsetjcoihf.Preview = _knq_zczaxcl
-			end
-		end
-	end
-end
-function Hub.CloseFilter(_0x638d)
-	local _0xd896c, _cbgzhxg = Hub.Close, {}
-	for _1llI1l1ll1l, _ghhaxddzvjkpo in ipairs(_0x638d) do
-		if
-			not (
-				typeof(_ghhaxddzvjkpo) == "Instance"
-				and (
-					_0xd896c.TowerRoot and _ghhaxddzvjkpo:IsDescendantOf(_0xd896c.TowerRoot)
-					or _0xd896c.PathRoot and _ghhaxddzvjkpo:IsDescendantOf(_0xd896c.PathRoot)
-				)
-			)
-		then
-			table.insert(_cbgzhxg, _ghhaxddzvjkpo)
-		end
-	end
-	return _cbgzhxg
-end
-function Hub.CloseClick()
-	local IllI1llllll111 = Hub.Close
-	if
-		not Hub.Running
-		or Hub.Playing
-		or not IllI1llllll111.Enabled
-		or game.PlaceId ~= Hub.MatchId
-		or Hub.SoloReturning
-		or Hub.Final()
-		or os.clock() - IllI1llllll111.LastClickAt < 0.5
-	then
-		return
-	end
-	Hub.CloseRefresh()
-	local _uwmgvucgv = IllI1llllll111.Preview
-	if not _uwmgvucgv or not _uwmgvucgv:IsA("Model") then
-		return
-	end
-	IllI1llllll111.LastClickAt = os.clock()
-	IllI1llllll111.ClickSerial = IllI1llllll111.ClickSerial + 1
-	local ll1lII1l111I, _1111lIl1I = IllI1llllll111.ClickSerial, IllI1llllll111.SendSerial
-	local lIl1lI11l1, _11I1lllII1II = _uwmgvucgv:GetPivot(), _uwmgvucgv.Name
-	local _ieyeblahblqfb = Hub.Units and Hub.Units[_11I1lllII1II]
-	if _ieyeblahblqfb and type(_ieyeblahblqfb.Name) == "string" then
-		_11I1lllII1II = _ieyeblahblqfb.Name
-	end
-	local _pbp_xobjc = IllI1llllll111.LastSend
-	if
-		_pbp_xobjc
-		and os.clock() - _pbp_xobjc.At < 0.1
-		and _pbp_xobjc.Name == _11I1lllII1II
-		and typeof(_pbp_xobjc.Pos) == "Vector3"
-		and (_pbp_xobjc.Pos - lIl1lI11l1.Position).Magnitude < 0.1
-	then
-		return
-	end
-	task.delay(0.15, function()
-		if
-			not Hub.Running
-			or Hub.Playing
-			or not IllI1llllll111.Enabled
-			or game.PlaceId ~= Hub.MatchId
-			or Hub.SoloReturning
-			or Hub.Final()
-			or IllI1llllll111.ClickSerial ~= ll1lII1l111I
-			or IllI1llllll111.SendSerial ~= _1111lIl1I
-		then
-			return
-		end
-		Hub.CloseRefresh()
-		if IllI1llllll111.Preview ~= _uwmgvucgv then
-			return
-		end
-		local _0x8f16
-		for Ill1l1I111l, _ybcyfnoy_vf in ipairs(Hub.Equipped()) do
-			if _ybcyfnoy_vf.Name == _11I1lllII1II then
-				_0x8f16 = _ybcyfnoy_vf
-				break
-			end
-		end
-		if not _0x8f16 then
-			Hub.Notify("Cannot resolve equipped unit: " .. _11I1lllII1II)
-			return
-		end
-		IllI1llllll111.FallbackThread = coroutine.running()
-		Hub.Fire(
-			"TowerAdd",
-			{ Name = _11I1lllII1II, UnitId = _0x8f16.Id, Pos = lIl1lI11l1.Position, CFrame = lIl1lI11l1 }
-		)
-		IllI1llllll111.FallbackThread = nil
-	end)
-end
-function Hub.SetClosePlacement(_1II1IlI1ll)
-	local _tl_jzbcw = Hub.Close
-	_tl_jzbcw.Enabled = false
-	_tl_jzbcw.ClickSerial = _tl_jzbcw.ClickSerial + 1
-	if not _1II1IlI1ll or game.PlaceId ~= Hub.MatchId then
-		return
-	end
-	if
-		type(hookmetamethod) ~= "function"
-		or type(getnamecallmethod) ~= "function"
-		or type(getcallingscript) ~= "function"
-	then
-		Hub.Notify("Close + Path requires executor hook and caller support")
-		return
-	end
-	if Environment.CameraTDCloseTest and Environment.CameraTDCloseTest.Stop then
-		pcall(Environment.CameraTDCloseTest.Stop)
-	end
-	Hub.Hydrate()
-	Hub.CloseRefresh()
-	_tl_jzbcw.Add, _tl_jzbcw.UI = Hub.Remote("TowerAdd"), Hub.Path(TweenService, "ModuleLoader/Client/UI")
-	if not _tl_jzbcw.Add or not _tl_jzbcw.UI then
-		Hub.Notify("Close + Path: game placement UI unavailable")
-		return
-	end
-	Hub.InstallRecorderHook()
-	local llI1lllIl1llI = Environment.__CameraTDHubPlacementRouter
-	if llI1lllIl1llI and llI1lllIl1llI.Version ~= 3 then
-		llI1lllIl1llI.Hub = nil
-		llI1lllIl1llI = nil
-	end
-	if not llI1lllIl1llI then
-		llI1lllIl1llI = { Version = 3 }
-		Environment.__CameraTDHubPlacementRouter = llI1lllIl1llI
-		local IlIl11IIIl111
-		local _0x63b2188 = function(self, ...)
-			local _0xe56f = llI1lllIl1llI.Hub
-			if not _0xe56f or not _0xe56f.Running or not _0xe56f.Close.Enabled then
-				return IlIl11IIIl111(self, ...)
-			end
-			local _0xae26 = _0xe56f.Close
-			if self ~= _0xae26.Add and self ~= Workspace then
-				return IlIl11IIIl111(self, ...)
-			end
-			local _tgmesmwe_myv
-			do
-				local _0xb24d = getnamecallmethod()
-				if self == _0xae26.Add and _0xb24d == "FireServer" then
-					local lIlllIllI1l1I = ...
-					if type(lIlllIllI1l1I) == "table" then
-						local _vdrgkpx = _0xae26.FallbackSend
-						if
-							_0xae26.FallbackThread ~= coroutine.running()
-							and _vdrgkpx
-							and _vdrgkpx.Click == _0xae26.ClickSerial
-							and os.clock() - _vdrgkpx.At < 0.5
-							and lIlllIllI1l1I.Name == _vdrgkpx.Name
-							and lIlllIllI1l1I.UnitId == _vdrgkpx.UnitId
-							and typeof(lIlllIllI1l1I.Pos) == "Vector3"
-							and typeof(_vdrgkpx.Pos) == "Vector3"
-							and (lIlllIllI1l1I.Pos - _vdrgkpx.Pos).Magnitude < 0.1
-						then
-							_0xae26.SuppressedEchoes = (_0xae26.SuppressedEchoes or 0) + 1
-							return
-						end
-						_0xae26.LastSend = {
-							At = os.clock(),
-							Name = lIlllIllI1l1I.Name,
-							UnitId = lIlllIllI1l1I.UnitId,
-							Pos = lIlllIllI1l1I.Pos,
-						}
-						if _0xae26.FallbackThread == coroutine.running() then
-							_0xae26.FallbackSend = {
-								At = os.clock(),
-								Click = _0xae26.ClickSerial,
-								Name = lIlllIllI1l1I.Name,
-								UnitId = lIlllIllI1l1I.UnitId,
-								Pos = lIlllIllI1l1I.Pos,
-							}
-						end
-					end
-					_0xae26.SendSerial = _0xae26.SendSerial + 1
-				elseif self == Workspace and _0xb24d == "GetPartsInPart" and _0xae26.Hitboxes[...] then
-					_tgmesmwe_myv = getcallingscript() == _0xae26.UI
-						and not (type(checkcaller) == "function" and checkcaller())
-				end
-			end
-			if not _tgmesmwe_myv then
-				return IlIl11IIIl111(self, ...)
-			end
-			local _0x06baae = table.pack(IlIl11IIIl111(self, ...))
-			if _tgmesmwe_myv and type(_0x06baae[1]) == "table" then
-				_0x06baae[1] = _0xe56f.CloseFilter(_0x06baae[1])
-			end
-			return table.unpack(_0x06baae, 1, _0x06baae.n)
-		end
-		local llllll1I111lI, _wks_dv_hectg_ = pcall(
-			hookmetamethod,
-			game,
-			"__namecall",
-			type(newcclosure) == "function" and newcclosure(_0x63b2188) or _0x63b2188
-		)
-		if not llllll1I111lI then
-			Environment.__CameraTDHubPlacementRouter = nil
-			Hub.Notify("Close + Path hook unavailable")
-			return
-		end
-		IlIl11IIIl111 = _wks_dv_hectg_
-	end
-	llI1lllIl1llI.Hub = Hub
-	if not _tl_jzbcw.InputBound then
-		_tl_jzbcw.InputBound = true
-		Hub.Connect(game:GetService("UserInputService").InputBegan, function(Il1IlI1IIlIlll, _0x6d8e)
-			if not _0x6d8e and Il1IlI1IIlIlll.UserInputType == Enum.UserInputType.MouseButton1 then
-				Hub.CloseClick()
-			end
-		end)
-	end
-	_tl_jzbcw.Enabled = true
-end
 -- ==== Расстановка: снятие клиентских запретов ====
--- Все проверки места живут в общем модуле TowerPlacement: клиент зовёт его из
--- GameUI.GetPlacementStatus, сервер — из своего обработчика TowerAdd. Подмена
--- функций в этом модуле снимает клиентские запреты целиком (наложение, путь,
--- край площадки, лимиты), но последнее слово всё равно за сервером: он строит
--- футпринты башен сам и режет наложение и расстановку вне TowerArea.
-Hub.Placement = { Active = false, Original = nil, LimitBackup = {}, MaxOriginal = nil }
+-- Проверки места живут в общем модуле TowerPlacement. Раньше отсюда же
+-- подменялись его функции (свободная расстановка), теперь хаб только читает
+-- оригиналы: по ним Dense Pack выбирает законные точки, иначе мы бы стреляли
+-- вслепую и жгли запросы в отказ.
+Hub.Placement = { MaxOriginal = nil }
 
 function Hub.TowerPlacement()
 	local _0xmod = Hub.Path(TweenService, "ModuleLoader/Shared/TowerPlacement")
@@ -7835,110 +7570,25 @@ function Hub.TowerPlacement()
 	if not _0xok or type(_0xtp) ~= "table" then
 		return nil
 	end
-	-- Настоящий лимит запоминаем один раз: иначе после "Ignore Tower Limits"
-	-- некуда возвращаться, и 999 остаётся навсегда.
 	if Hub.Placement.MaxOriginal == nil then
 		Hub.Placement.MaxOriginal = tonumber(_0xtp.MaxTowers)
 	end
 	return _0xtp
 end
 
--- Оригиналы нужны и после подмены: по ним считается законное место для плотной
--- упаковки, иначе мы бы стреляли вслепую и жгли запросы в отказ.
 function Hub.PlacementRules()
 	local _0xtp = Hub.TowerPlacement()
 	if not _0xtp then
 		return nil
 	end
-	local _0xorig = Hub.Placement.Original
 	return {
 		Module = _0xtp,
-		OnMap = _0xorig and _0xorig.OnMap or _0xtp.CanPlaceOnMap,
-		At = _0xorig and _0xorig.At or _0xtp.CanPlaceAt,
+		OnMap = _0xtp.CanPlaceOnMap,
+		At = _0xtp.CanPlaceAt,
 		Indicator = _0xtp.GetIndicator,
 	}
 end
 
-function Hub.SetPlacementUnlock(_0xon)
-	local _0xtp = Hub.TowerPlacement()
-	if not _0xtp then
-		Hub.Notify("Placement module unavailable")
-		return false
-	end
-	if _0xon then
-		if not Hub.Placement.Original then
-			Hub.Placement.Original = {
-				OnMap = _0xtp.CanPlaceOnMap,
-				At = _0xtp.CanPlaceAt,
-				Max = _0xtp.MaxTowers,
-			}
-		end
-		_0xtp.CanPlaceOnMap = function()
-			return true
-		end
-		_0xtp.CanPlaceAt = function()
-			return true
-		end
-		_0xtp.MaxTowers = 999
-		Hub.Placement.Active = true
-	else
-		local _0xorig = Hub.Placement.Original
-		if _0xorig then
-			_0xtp.CanPlaceOnMap = _0xorig.OnMap
-			_0xtp.CanPlaceAt = _0xorig.At
-		end
-		Hub.Placement.Original = nil
-		Hub.Placement.Active = false
-		_0xtp.MaxTowers = Hub.Placement.MaxOriginal or _0xtp.MaxTowers
-	end
-	return true
-end
-
--- Лимиты живут не в TowerPlacement, а в Config.Towers[...].PlacementLimit плюс
--- общий MaxTowers. Оба поля читает клиентский GetPlacementStatus, поэтому
--- правим их в загруженном модуле конфига и возвращаем как было при выключении.
-function Hub.SetPlacementLimits(_0xon)
-	local _0xtp = Hub.TowerPlacement()
-	if not _0xtp then
-		return false
-	end
-	if type(Hub.Config) ~= "table" then
-		local _0xcm = Hub.Path(TweenService, "ModuleLoader/Configs/Config")
-		if _0xcm and _0xcm:IsA("ModuleScript") then
-			local _0xok, _0xc = pcall(require, _0xcm)
-			if _0xok then
-				Hub.Config = _0xc
-			end
-		end
-	end
-	if type(Hub.Config) ~= "table" or type(Hub.Config.Towers) ~= "table" then
-		return false
-	end
-	local _0xbackup = Hub.Placement.LimitBackup
-	if _0xon then
-		_0xtp.MaxTowers = 999
-		for _0xname, _0xcfg in pairs(Hub.Config.Towers) do
-			if type(_0xcfg) == "table" then
-				if _0xbackup[_0xname] == nil then
-					_0xbackup[_0xname] = _0xcfg.PlacementLimit or false
-				end
-				_0xcfg.PlacementLimit = 999
-			end
-		end
-	else
-		for _0xname, _0xwas in pairs(_0xbackup) do
-			local _0xcfg = Hub.Config.Towers[_0xname]
-			if type(_0xcfg) == "table" then
-				_0xcfg.PlacementLimit = _0xwas or nil
-			end
-		end
-		Hub.Placement.LimitBackup = {}
-		if not Hub.Placement.Active then
-			_0xtp.MaxTowers = Hub.Placement.MaxOriginal or _0xtp.MaxTowers
-		end
-	end
-	return true
-end
 
 -- Точка под курсором на полу карты. Игровые башни и враги из луча выкинуты,
 -- иначе курсор цепляется за них вместо земли.
@@ -8116,10 +7766,7 @@ function Hub.DensePack()
 					local _0xpos = _0xcenter + Vector3.new(_0xix * _0xsx, 0, _0xiz * _0xsz)
 					local _0xcf = CFrame.new(_0xpos)
 					local _0xlegal = _0xrules.OnMap(_0xgame, _0xcfg, _0xcf)
-						and (
-							_0xrules.At(Hub.Config.Towers, Hub.Towers, _0xunit.Name, _0xcf, nil)
-							or Settings.AllowOverlap == true
-						)
+						and _0xrules.At(Hub.Config.Towers, Hub.Towers, _0xunit.Name, _0xcf, nil)
 					if _0xlegal then
 						if Hub.PlaceUnitAt(_0xunit, _0xpos) then
 							_0xplaced = _0xplaced + 1
@@ -8489,10 +8136,6 @@ function Hub.Destroy()
 	end
 	Hub.SetRemoveVisuals(false)
 	Hub.Running = false
-	if Hub.Close then
-		Hub.Close.Enabled = false
-		Hub.Close.ClickSerial = Hub.Close.ClickSerial + 1
-	end
 	Hub.Serial = Hub.Serial + 1
 	Hub.Playing = false
 	for _0x9c2ca6, _uowuygkspprmc in ipairs(Hub.Connections) do
@@ -9242,419 +8885,6 @@ local l11ll111l1, _0x6b12 = pcall(function()
 			Hub.SaveSettings()
 		end,
 	})
-	_0xVALUES:Section({ Title = "Auto Trader" })
-	_0xVALUES:Toggle({
-		Title = "Auto Trader",
-		Desc = "On = sends trade requests to everyone in the server non-stop whenever it is not already in a trade, offers your units, and accepts only at or above Min Profit.",
-		Value = Settings.AutoTrader == true,
-		Callback = function(_0x88c)
-			local _0x6b1 = getgenv().CTDValues
-			if _0x6b1 then
-				_0x6b1.CFG.auto = _0x88c == true
-				if _0x88c == true then
-					-- новый заход: помним только что отправленные запросы
-					_0x6b1.hunt.tried = {}
-					_0x6b1.hunt.reqCount = 0
-					_0x6b1.hunt.state = "idle"
-					_0x6b1.hunt.stateAt = 0
-					_0x6b1.hunt.reqAt = 0
-				end
-			end
-			Settings.AutoTrader = _0x88c == true
-			Hub.SaveSettings()
-		end,
-	})
-	_0xVALUES:Toggle({
-		Title = "Live (press buttons)",
-		Desc = "Off = only decide and log. On = really press Accept and then Confirm.",
-		Value = Settings.AutoLive == true,
-		Callback = function(_0x88d)
-			local _0x6b1 = getgenv().CTDValues
-			if _0x6b1 then
-				_0x6b1.CFG.dryRun = _0x88d ~= true
-			end
-			Settings.AutoLive = _0x88d == true
-			Hub.SaveSettings()
-		end,
-	})
-	_0xVALUES:Dropdown({
-		Title = "Require",
-		Desc = "Which number has to reach the minimum. Gems have no rate on the site, so they are never converted.",
-		Values = { "Percent", "Value", "Gems", "Value + Gems" },
-		Value = ({ pct = "Percent", val = "Value", gem = "Gems", both = "Value + Gems" })[Settings.AutoMode or "pct"],
-		Multi = false,
-		Callback = function(_0x893)
-			local _map = { Percent = "pct", Value = "val", Gems = "gem", ["Value + Gems"] = "both" }
-			local _k = _map[tostring(_0x893)] or "pct"
-			Settings.AutoMode = _k
-			local _0x6b1 = getgenv().CTDValues
-			if _0x6b1 then
-				_0x6b1.CFG.mode = _k
-			end
-			Hub.SaveSettings()
-		end,
-	})
-	_0xVALUES:Input({
-		Title = "Min Profit %",
-		Desc = "Percent of what you give. +20 means you must receive 20% more Value than you hand over.",
-		Placeholder = "0",
-		Value = tostring(Settings.AutoMinPercent or 0),
-		Callback = function(_0x88e)
-			local _n = tonumber((tostring(_0x88e or "0"):gsub("[^%d%.%-]", ""))) or 0
-			Settings.AutoMinPercent = _n
-			local _0x6b1 = getgenv().CTDValues
-			if _0x6b1 then
-				_0x6b1.CFG.minPercent = _n
-			end
-			Hub.SaveSettings()
-		end,
-	})
-	_0xVALUES:Input({
-		Title = "Min Profit Value",
-		Desc = "Flat Value you must be up by. 0 = only refuse trades that lose you Value.",
-		Placeholder = "0",
-		Value = tostring(Settings.AutoMinValue or 0),
-		Callback = function(_0x88f)
-			local _n = tonumber((tostring(_0x88f or "0"):gsub("[^%d%-]", ""))) or 0
-			Settings.AutoMinValue = _n
-			local _0x6b1 = getgenv().CTDValues
-			if _0x6b1 then
-				_0x6b1.CFG.minValue = _n
-			end
-			Hub.SaveSettings()
-		end,
-	})
-	_0xVALUES:Input({
-		Title = "Min Profit Gems",
-		Desc = "Flat gem amount you must be up by. Only used by the Gems and Value + Gems modes.",
-		Placeholder = "0",
-		Value = tostring(Settings.AutoMinGems or 0),
-		Callback = function(_0x890)
-			local _n = tonumber((tostring(_0x890 or "0"):gsub("[^%d%-]", ""))) or 0
-			Settings.AutoMinGems = _n
-			local _0x6b1 = getgenv().CTDValues
-			if _0x6b1 then
-				_0x6b1.CFG.minGems = _n
-			end
-			Hub.SaveSettings()
-		end,
-	})
-	_0xVALUES:Toggle({
-		Title = "Decline When Worse",
-		Desc = "If the offer drops below Min Profit after you already pressed Accept, un-ready it.",
-		Value = Settings.AutoDecline == true,
-		Callback = function(_0x890)
-			local _0x6b1 = getgenv().CTDValues
-			if _0x6b1 then
-				_0x6b1.CFG.autoDecline = _0x890 == true
-			end
-			Settings.AutoDecline = _0x890 == true
-			Hub.SaveSettings()
-		end,
-	})
-	_0xVALUES:Toggle({
-		Title = "Strict Verify",
-		Desc = "Cross-check the trade window against the server state before every action. Refuses when they disagree.",
-		Value = Settings.VerifyStrict ~= false,
-		Callback = function(_0x899)
-			local _0x6b1 = getgenv().CTDValues
-			if _0x6b1 then
-				_0x6b1.CFG.verifyStrict = _0x899 == true
-			end
-			Settings.VerifyStrict = _0x899 == true
-			Hub.SaveSettings()
-		end,
-	})
-	_0xVALUES:Toggle({
-		Title = "Block Unpriced Units",
-		Desc = "Refuse trades that contain units missing from the price list entirely (badge shows ?).",
-		Value = Settings.AutoStrictUnknown == true,
-		Callback = function(_0x891)
-			local _0x6b1 = getgenv().CTDValues
-			if _0x6b1 then
-				_0x6b1.CFG.strictUnknown = _0x891 == true
-			end
-			Settings.AutoStrictUnknown = _0x891 == true
-			Hub.SaveSettings()
-		end,
-	})
-	Hub.Widgets.HuntState = _0xVALUES:Paragraph({
-		Title = "Hunter",
-		Desc = "Requests go out non-stop while Auto Trader is on. Shows what it is doing right now.",
-	})
-	_0xVALUES:Button({
-		Title = "Rescan Cards Now",
-		Icon = "search",
-		Callback = function()
-			local _0x6b1 = getgenv().CTDValues
-			if _0x6b1 then
-				local _0x3c1 = _0x6b1.scan()
-				Hub.SetStatus("Values", "Cards priced: " .. tostring(_0x3c1))
-			end
-		end,
-	})
-	_0xVALUES:Section({ Title = "Trade Lab" })
-	Hub.TradeLab = Hub.TradeLab or { Fake = {}, Live = false, Thread = nil, Dump = nil }
-
-	function Hub.TradeModule()
-		local _0xmod = Hub.Path(TweenService, "ModuleLoader/Client/UI/Trade")
-		if not _0xmod or not _0xmod:IsA("ModuleScript") then
-			return nil
-		end
-		local _0xok, _0xmod2 = pcall(require, _0xmod)
-		if not _0xok or type(_0xmod2) ~= "table" then
-			return nil
-		end
-		return _0xmod2
-	end
-
-	function Hub.AllUnitNames()
-		Hub.ConfigUnit("Cameraman")
-		local _0xout = {}
-		if type(Hub.Config) == "table" and type(Hub.Config.Towers) == "table" then
-			for _0xname in pairs(Hub.Config.Towers) do
-				_0xout[#_0xout + 1] = _0xname
-			end
-		end
-		table.sort(_0xout)
-		return _0xout
-	end
-
-	-- Оценка юнита: сперва внешний прайс-лист, иначе сумма всех апгрейдов.
-	-- Второе значение — пришла ли цена из прайса (иначе это просто цена в монетах).
-	function Hub.UnitValue(_0xname)
-		local _0xvalues = getgenv().CTDValues
-		if _0xvalues then
-			local _0xok, _0xprice = pcall(function()
-				if type(_0xvalues.price) == "function" then
-					return _0xvalues.price(_0xname)
-				end
-				if type(_0xvalues.prices) == "table" then
-					local _0xrow = _0xvalues.prices[_0xname]
-					if type(_0xrow) == "table" then
-						return _0xrow.Value or _0xrow.value
-					end
-					if type(_0xrow) == "number" then
-						return _0xrow
-					end
-				end
-				return nil
-			end)
-			if _0xok and tonumber(_0xprice) then
-				return tonumber(_0xprice), true
-			end
-		end
-		local _0xcfg = Hub.ConfigUnit(_0xname)
-		if type(_0xcfg) ~= "table" or type(_0xcfg.Upgrades) ~= "table" then
-			return 0, false
-		end
-		local _0xtotal = 0
-		for _0x = 1, #_0xcfg.Upgrades do
-			_0xtotal = _0xtotal + (tonumber(_0xcfg.Upgrades[_0x].Price) or 0)
-		end
-		return _0xtotal, false
-	end
-
-	-- Разбор одной стороны оффера: список юнитов с ценой и сумма.
-	-- Один предмет оффера: юнит по прайсу, ящик/предмет — как есть.
-	function Hub.OfferItemLine(_0xitem)
-		local _0xname, _0xkind
-		if type(_0xitem) == "table" then
-			_0xname = _0xitem.Name or _0xitem.Id
-			_0xkind = _0xitem.ItemType or _0xitem.Type
-		else
-			_0xname = _0xitem
-		end
-		_0xname = tostring(_0xname)
-		_0xkind = _0xkind and tostring(_0xkind) or "Tower"
-		if _0xkind == "Tower" then
-			local _0xvalue = Hub.UnitValue(_0xname)
-			return string.format("%s  [%s]", _0xname, tostring(math.floor(_0xvalue))), _0xvalue
-		end
-		return string.format("%s  [%s]", _0xname, _0xkind:lower()), 0
-	end
-
-	-- Одна сторона оффера: массив Items внутри Player1 / Player2.
-	function Hub.OfferSummary(_0xside)
-		local _0xlines, _0xtotal = {}, 0
-		if type(_0xside) ~= "table" then
-			return _0xlines, _0xtotal, 0
-		end
-		local _0xitems = type(_0xside.Items) == "table" and _0xside.Items or {}
-		for _0x = 1, #_0xitems do
-			local _0xline, _0xvalue = Hub.OfferItemLine(_0xitems[_0x])
-			_0xtotal = _0xtotal + (_0xvalue or 0)
-			_0xlines[#_0xlines + 1] = _0xline
-		end
-		return _0xlines, _0xtotal, #_0xlines
-	end
-
-	-- Кто чья сторона: Player1 / Player2, userId лежит внутри каждого.
-	function Hub.TradeSides(_0xdata)
-		local _0xme = LocalPlayer.UserId
-		local function _0xuid(_0xp)
-			if type(_0xp) ~= "table" then
-				return nil
-			end
-			if _0xp.UserId then
-				return tonumber(_0xp.UserId)
-			end
-			local _0xpl = _0xp.Player
-			if typeof(_0xpl) == "Instance" and _0xpl:IsA("Player") then
-				return _0xpl.UserId
-			end
-			return nil
-		end
-		local _0xp1, _0xp2 = _0xdata.Player1, _0xdata.Player2
-		if _0xuid(_0xp1) == _0xme then
-			return _0xp1, _0xp2
-		end
-		if _0xuid(_0xp2) == _0xme then
-			return _0xp2, _0xp1
-		end
-		return nil, nil
-	end
-
-	function Hub.TradeLabRender()
-		local _0xtrade = Hub.TradeModule()
-		local _0xdata = _0xtrade and _0xtrade.CurrentTradeData
-		if type(_0xdata) ~= "table" then
-			return "No trade open. Open one and this fills in."
-		end
-		local _0xmine, _0xtheirs = Hub.TradeSides(_0xdata)
-		local _0xparts = {}
-		_0xparts[#_0xparts + 1] = string.format("state=%s revision=%s", tostring(_0xdata.State), tostring(_0xdata.Revision))
-		local _0xmyTotal, _0xtheirTotal = 0, 0
-		if _0xmine then
-			local _0xlines, _0xtotal = Hub.OfferSummary(_0xmine)
-			_0xmyTotal = _0xtotal
-			_0xparts[#_0xparts + 1] = string.format("YOU GIVE (%d) = %d", #_0xlines, math.floor(_0xtotal))
-			for _0x = 1, math.min(#_0xlines, 8) do
-				_0xparts[#_0xparts + 1] = "  " .. _0xlines[_0x]
-			end
-		end
-		if _0xtheirs then
-			local _0xlines, _0xtotal = Hub.OfferSummary(_0xtheirs)
-			_0xtheirTotal = _0xtotal
-			_0xparts[#_0xparts + 1] = string.format("YOU GET (%d) = %d", #_0xlines, math.floor(_0xtotal))
-			for _0x = 1, math.min(#_0xlines, 8) do
-				_0xparts[#_0xparts + 1] = "  " .. _0xlines[_0x]
-			end
-		end
-		local _0xnet = _0xtheirTotal - _0xmyTotal
-		_0xparts[#_0xparts + 1] = string.format("NET %+d %s", math.floor(_0xnet), _0xnet >= 0 and "(you win)" or "(you lose)")
-		return table.concat(_0xparts, "\n")
-	end
-
-	Hub.Widgets.TradeLab = _0xVALUES:Paragraph({
-		Title = "Trade Lab",
-		Desc = "Reads the open trade and prices both sides. Nothing is sent to the server.",
-	})
-	_0xVALUES:Toggle({
-		Title = "Read Live Trade",
-		Desc = "Every second, price the trade you have open. Read only, no remotes.",
-		Value = Hub.TradeLab.Live == true,
-		Callback = function(_0xon)
-			Hub.TradeLab.Live = _0xon == true
-			if Hub.TradeLab.Thread then
-				task.cancel(Hub.TradeLab.Thread)
-				Hub.TradeLab.Thread = nil
-			end
-			if Hub.TradeLab.Live then
-				Hub.TradeLab.Thread = task.spawn(function()
-					while Hub.TradeLab.Live do
-						if Hub.Widgets.TradeLab then
-							Hub.Widgets.TradeLab:SetDesc(Hub.TradeLabRender())
-						end
-						task.wait(1)
-					end
-				end)
-			end
-		end,
-	})
-	_0xVALUES:Button({
-		Title = "Dump Trade Payload",
-		Icon = "download",
-		Callback = function()
-			local _0xtrade = Hub.TradeModule()
-			local _0xdata = _0xtrade and _0xtrade.CurrentTradeData
-			if type(_0xdata) ~= "table" then
-				Hub.SetStatus("Values", "No trade open.")
-				return
-			end
-			local _0xlines = {}
-			local function _0xwalk(_0xvalue, _0xpath, _0xdepth)
-				if _0xdepth > 4 then
-					return
-				end
-				if type(_0xvalue) ~= "table" then
-					_0xlines[#_0xlines + 1] = _0xpath .. " = " .. tostring(_0xvalue)
-					return
-				end
-				for _0xkey, _0xinner in pairs(_0xvalue) do
-					_0xwalk(_0xinner, _0xpath .. "." .. tostring(_0xkey), _0xdepth + 1)
-				end
-			end
-			_0xwalk(_0xdata, "trade", 0)
-			writefile("ctd_trade_dump.txt", table.concat(_0xlines, "\n"))
-			Hub.SetStatus("Values", "Payload dumped: " .. tostring(#_0xlines) .. " fields.")
-		end,
-	})
-	_0xVALUES:Dropdown({
-		Title = "Sandbox Unit",
-		Desc = "Any unit in the game, owned or not. Builds a fake offer on your screen only.",
-		Values = Hub.AllUnitNames(),
-		Value = Hub.TradeLab.Pick,
-		Multi = false,
-		Callback = function(_0xpick)
-			Hub.TradeLab.Pick = tostring(_0xpick)
-		end,
-	})
-	_0xVALUES:Button({
-		Title = "Add To Fake Offer",
-		Icon = "plus",
-		Callback = function()
-			local _0xname = Hub.TradeLab.Pick
-			if not _0xname then
-				Hub.SetStatus("Values", "Pick a unit first.")
-				return
-			end
-			Hub.TradeLab.Fake[#Hub.TradeLab.Fake + 1] = _0xname
-			Hub.TradeLabShow()
-		end,
-	})
-	_0xVALUES:Button({
-		Title = "Clear Fake Offer",
-		Icon = "trash-2",
-		Callback = function()
-			Hub.TradeLab.Fake = {}
-			Hub.TradeLabShow()
-		end,
-	})
-	Hub.Widgets.TradeFake = _0xVALUES:Paragraph({
-		Title = "Fake Offer",
-		Desc = "Empty.",
-	})
-
-	function Hub.TradeLabShow()
-		local _0xfake = Hub.TradeLab.Fake
-		if #_0xfake == 0 then
-			if Hub.Widgets.TradeFake then
-				Hub.Widgets.TradeFake:SetDesc("Empty.")
-			end
-			return
-		end
-		local _0xtotal, _0xlines = 0, {}
-		for _0x = 1, #_0xfake do
-			local _0xvalue = Hub.UnitValue(_0xfake[_0x])
-			_0xtotal = _0xtotal + _0xvalue
-			_0xlines[#_0xlines + 1] = string.format("%s  [%s]", _0xfake[_0x], tostring(math.floor(_0xvalue)))
-		end
-		_0xlines[#_0xlines + 1] = string.format("TOTAL %d over %d units", math.floor(_0xtotal), #_0xfake)
-		if Hub.Widgets.TradeFake then
-			Hub.Widgets.TradeFake:SetDesc(table.concat(_0xlines, "\n"))
-		end
-	end
 	_olaavxnfnlzmg:Section({ Title = "Pre-match Vote" })
 	_olaavxnfnlzmg:Dropdown({
 		Title = "Difficulty",
@@ -10461,46 +9691,6 @@ local l11ll111l1, _0x6b12 = pcall(function()
 			if Settings.AutoExecute then
 				Hub.QueueTeleport()
 			end
-		end,
-	})
-	lII11l1lI:Toggle({
-		Title = "PlaceAnywhere (ONLY ON PATH NOT STACK)",
-		Desc = "Enable additional tower placement locations where supported by the game.",
-		Value = Settings.ClosePlacement,
-		Callback = function(_iilneufmim)
-			Settings.ClosePlacement = _iilneufmim == true
-			Hub.SetClosePlacement(Settings.ClosePlacement)
-			Hub.SaveSettings()
-		end,
-	})
-	lII11l1lI:Section({ Title = "Free Placement" })
-	lII11l1lI:Toggle({
-		Title = "Unlock Placement",
-		Desc = "Removes the game's own spot checks: on the path, on the edge, or straight into another troop. The server still decides.",
-		Value = Settings.UnlockPlacement,
-		Callback = function(_0xunl)
-			Settings.UnlockPlacement = _0xunl == true
-			Hub.SetPlacementUnlock(Settings.UnlockPlacement)
-			Hub.SaveSettings()
-		end,
-	})
-	lII11l1lI:Toggle({
-		Title = "Ignore Tower Limits",
-		Desc = "Drops the 15 tower cap and every per-troop placement limit on the client.",
-		Value = Settings.IgnoreLimits,
-		Callback = function(_0xlim)
-			Settings.IgnoreLimits = _0xlim == true
-			Hub.SetPlacementLimits(Settings.IgnoreLimits)
-			Hub.SaveSettings()
-		end,
-	})
-	lII11l1lI:Toggle({
-		Title = "Allow Overlap",
-		Desc = "Dense Pack also tries spots that overlap a standing troop. The server rejects most of them.",
-		Value = Settings.AllowOverlap,
-		Callback = function(_0xov)
-			Settings.AllowOverlap = _0xov == true
-			Hub.SaveSettings()
 		end,
 	})
 	lII11l1lI:Dropdown({
@@ -11583,9 +10773,7 @@ end
 Hub.SetRemoveVisuals(Settings.RemoveVisuals)
 _1llIII1lll.FPSReady = os.clock()
 Hub.QueueTeleport()
-Hub.SetClosePlacement(Settings.ClosePlacement)
-Hub.SetPlacementUnlock(Settings.UnlockPlacement)
-Hub.SetPlacementLimits(Settings.IgnoreLimits)
+Hub.QueueTeleport()
 _1llIII1lll.PlacementReady = os.clock()
 local _kz_fciqlqmfd, _0x773289 = pcall(Hub.StartRejoin)
 if not _kz_fciqlqmfd then
@@ -11614,9 +10802,6 @@ task.spawn(function()
 	while Hub.Running do
 		local lI1lI1I1l1I, _zu_qqbh = pcall(function()
 			Hub.BindRemotes()
-			if Hub.Close.Enabled then
-				Hub.CloseRefresh()
-			end
 			local _jttbpjzkzu = os.clock()
 			Hub.TradingReturnStep(_jttbpjzkzu)
 			Hub.SoloGuard()
@@ -11804,9 +10989,6 @@ _1llIII1lll.HubReady = os.clock()
 			old.CFG.dead = true
 			old.CFG.badges = false
 			old.CFG.calc = false
-			-- иначе старый экземпляр успевает нажать кнопку в трейде
-			old.CFG.auto = false
-			old.CFG.dryRun = true
 			local pgui = LP:FindFirstChild("PlayerGui")
 			local og = pgui and pgui:FindFirstChild("CTD_ValueCalc")
 			if og then
@@ -11833,19 +11015,6 @@ _1llIII1lll.HubReady = os.clock()
 		badges = true,
 		calc = true,
 		refreshMin = 15,
-		-- ---- авто-трейдер
-		auto = false,      -- по умолчанию выключен: жмёт кнопки в живом окне
-		dryRun = true,     -- true = только решать и писать, не нажимать
-		-- порог: mode = "pct" | "val" | "gem" | "both"
-		mode = "pct",
-		minPercent = 0,    -- минимальный плюс в процентах от отдаваемого Value
-		minValue = 0,      -- минимальный плюс в Value
-		minGems = 0,       -- минимальный плюс в гемах
-		strictUnknown = false, -- true = не принимать, если есть юнит вне прайс-листа
-		verifyStrict = true, -- сверять окно с состоянием с сервера перед каждым действием
-		autoDecline = false, -- true = снимать готовность, если оферта просела
-		-- охота идёт вместе с auto: отдельного выключателя нет
-		huntGems = 0, -- сколько гемов класть в оффер
 	}
 
 	local function log(msg)
@@ -12512,25 +11681,6 @@ _1llIII1lll.HubReady = os.clock()
 
 	local Calc = { gui = nil, frame = nil, labels = {} }
 
-	-- состояние авто-трейдера объявлено здесь, а не рядом с логикой:
-	-- updateCalc читает его ниже, и локальная переменная должна быть уже в области
-	local Auto = {
-		decision = "off",
-		msg = "",
-		diff = 0,
-		diffV = 0,
-		diffG = 0,
-		pct = 0,
-		yourV = 0,
-		theirV = 0,
-		accepted = false,
-		lastPrint = nil,
-		hasAccept = false,
-		hasDecline = false,
-		yunk = 0,
-		tunk = 0,
-		acts = 0,
-	}
 
 	local TRADE_ROOTS = {
 		"Main/Main/Trade",
@@ -12713,17 +11863,6 @@ _1llIII1lll.HubReady = os.clock()
 		Calc.labels.state = rowLabel(f, 96, "", Color3.fromRGB(180, 180, 190))
 		Calc.labels.state.TextSize = 11
 
-		-- строка авто-трейдера: что он решил и на каком числе
-		local sep = Instance.new("Frame")
-		sep.BackgroundColor3 = Color3.fromRGB(60, 62, 72)
-		sep.BackgroundTransparency = 0.4
-		sep.BorderSizePixel = 0
-		sep.Position = UDim2.fromOffset(10, 118)
-		sep.Size = UDim2.new(1, -20, 0, 1)
-		sep.Parent = f
-
-		Calc.labels.auto = rowLabel(f, 124, "Auto: off", Color3.fromRGB(200, 160, 255))
-		Calc.labels.auto.TextSize = 11
 
 		Calc.gui, Calc.frame = gui, f
 
@@ -12739,9 +11878,7 @@ _1llIII1lll.HubReady = os.clock()
 	local function updateCalc()
 		local tm = tradeMenu()
 		local visible = tm ~= nil and isShown(tm)
-		-- панель нужна и тогда, когда включён только авто-трейдер:
-		-- иначе он жмёт кнопки вообще без индикации
-		if not (CFG.calc or CFG.auto) or not visible then
+		if not CFG.calc or not visible then
 			if Calc.frame then
 				Calc.frame.Visible = false
 			end
@@ -12804,860 +11941,8 @@ _1llIII1lll.HubReady = os.clock()
 			Calc.labels.state.TextColor3 = Color3.fromRGB(180, 180, 190)
 		end
 
-		-- итог авто-трейдера: решение + число, по которому он его принял
-		if Calc.labels.auto then
-			if not CFG.auto then
-				Calc.labels.auto.Text = '<font color="#8a8a96">Auto: off</font>'
-			else
-				local col = "#8a8a96"
-				if Auto.decision == "accept" or Auto.decision == "confirm" then
-					col = "#8ef58e"
-				elseif Auto.decision == "decline" then
-					col = "#ff7b7b"
-				end
-				-- проценты и оба плюса рядом: видно, по какому числу принято
-				local pctTxt = (Auto.pct == math.huge) and "inf%" or string.format("%+.1f%%", Auto.pct or 0)
-				Calc.labels.auto.Text = string.format(
-					'Auto: <font color="%s">%s</font>  <font color="#c8c8d0">%s</font>  <font color="#8a8a96">V%s G%s</font>',
-					col,
-					tostring(Auto.decision),
-					pctTxt,
-					sgn(math.floor(Auto.diffV or 0)),
-					sgn(math.floor(Auto.diffG or 0))
-				)
-			end
-		end
 	end
 
-	-- ---------------------------------------------------------------- auto trader
-	-- Принимает трейд только если итог (получаю минус отдаю) не ниже порога.
-	--
-	-- Как реально устроен трейд (проверено на живом обмене между аккаунтами):
-	--   кнопка одна, но подпись меняется: Accept -> Confirm
-	--   1) жмёшь Accept   -> Accepted=true, кнопка становится Confirm
-	--   2) оба нажали     -> сервер переводит State в "CONFIRM"
-	--   3) жмёшь Confirm  -> Confirmed=true, Deadline=+5с, идёт отсчёт
-	--   4) отсчёт вышел   -> State="PROCESSING" ("Saving trade...")
-	-- Поэтому жать надо строго по состоянию: повторное нажатие в той же фазе
-	-- снимает готовность, и трейд отваливается.
-	--
-	-- Авторитетные данные — TradeState с сервера: State/Accepted/Confirmed/
-	-- CurrencyToGive (гемы)/Deadline/Locked/Cancelled. ГУИ нужен только чтобы
-	-- нажать кнопку, поэтому суммы берём из состояния, а не из карточек.
-
-	local NET = RS:FindFirstChild("ModuleLoader")
-		and RS.ModuleLoader:FindFirstChild("Shared")
-		and RS.ModuleLoader.Shared:FindFirstChild("Network")
-
-	local function tradeRemote(name)
-		local f = NET and NET:FindFirstChild("RemoteEvent")
-		local e = f and f:FindFirstChild(name)
-		if e and e:IsA("RemoteEvent") then
-			return e
-		end
-		return nil
-	end
-
-	-- какой из Player1/Player2 — я
-	local function sideOf(p, name)
-		if p.Player1 and p.Player1.Player == name then
-			return p.Player1, p.Player2
-		end
-		return p.Player2, p.Player1
-	end
-
-	-- firesignal жмёт все соединения разом, и рабочий обработчик теряется
-	-- в дебаунсе (на кнопке их два, второй и переключает). Жмём по одному.
-	local function pressButton(btn)
-		if not btn then
-			return false
-		end
-		local fired = false
-		if type(getconnections) == "function" then
-			local okc, conns = pcall(getconnections, btn.Activated)
-			if okc and type(conns) == "table" then
-				for _, c in ipairs(conns) do
-					pcall(function()
-						c:Fire()
-					end)
-					fired = true
-					task.wait(0.12)
-				end
-			end
-		end
-		if not fired then
-			pcall(function()
-				firesignal(btn.Activated)
-			end)
-			fired = true
-		end
-		return fired
-	end
-
-	-- TradeActions — сосед TradeMenu внутри TradeFrame, а не его потомок
-	local function tradeButtons(tm)
-		local actions = tm and tm.Parent and tm.Parent:FindFirstChild("TradeActions")
-		if not actions then
-			return nil, nil
-		end
-		return actions:FindFirstChild("Accept"), actions:FindFirstChild("Decline")
-	end
-
-	local function btnLabel(btn)
-		local l = btn and btn:FindFirstChildOfClass("TextLabel")
-		return l and tostring(l.Text) or ""
-	end
-
-	-- поток состояний: единственный источник правды о фазе трейда
-	do
-		-- перезагрузка скрипта не должна оставлять старые подключения:
-		-- иначе каждый запуск добавляет ещё один слушатель
-		local prev = getgenv().CTD_StateConn
-		if prev then
-			pcall(function()
-				prev:Disconnect()
-			end)
-		end
-		local e = tradeRemote("TradeState")
-		if e then
-			getgenv().CTD_StateConn = e.OnClientEvent:Connect(function(p)
-				if type(p) == "table" then
-					Auto.state = p
-					Auto.stateAt = os.clock()
-				end
-			end)
-		end
-	end
-
-	-- Чистое решение: только числа, без ГУИ и без состояния. Вынесено отдельно,
-	-- чтобы его можно было прогнать на тысячах комбинаций и убедиться, что рост
-	-- плюса НИКОГДА не отворачивает приём.
-	local function pctText(v)
-		if v == math.huge then
-			return "inf%"
-		end
-		return string.format("%.1f%%", v)
-	end
-
-	local function evaluate(yourV, theirV, yourG, theirG, cfg)
-		cfg = cfg or CFG
-		local diffV = theirV - yourV
-		local diffG = theirG - yourG
-
-		-- процент от отдаваемого. Отдаёшь ноль и получаешь юнит — это самый
-		-- выгодный обмен, а не деление на ноль
-		local pct
-		if yourV > 0 then
-			pct = diffV / yourV * 100
-		elseif theirV > 0 then
-			pct = math.huge
-		else
-			pct = 0
-		end
-
-		local mode = cfg.mode or "pct"
-		local needPct = cfg.minPercent or 0
-		local needVal = cfg.minValue or 0
-		local needGem = cfg.minGems or 0
-		local good, why
-
-		-- везде сравнение "плюс не меньше порога": больше плюс — тем ближе приём
-		if mode == "pct" then
-			good = pct >= needPct
-			why = pctText(pct) .. " vs " .. pctText(needPct)
-		elseif mode == "val" then
-			good = diffV >= needVal
-			why = "V " .. sgn(math.floor(diffV)) .. " vs " .. sgn(math.floor(needVal))
-		elseif mode == "gem" then
-			good = diffG >= needGem
-			why = "G " .. sgn(math.floor(diffG)) .. " vs " .. sgn(math.floor(needGem))
-		else
-			good = diffV >= needVal and diffG >= needGem
-			why = "V " .. sgn(math.floor(diffV)) .. "/" .. sgn(math.floor(needVal))
-				.. " G " .. sgn(math.floor(diffG)) .. "/" .. sgn(math.floor(needGem))
-		end
-
-		return good, diffV, diffG, pct, why
-	end
-
-	-- ---------------------------------------------------------------- trade hunter
-	-- Сам ищет трейды: шлёт запрос игроку, ждёт, пока сервер реально создаст
-	-- трейд, кладёт свою половину оффера и держит плюс по value+gem.
-	--
-	-- TradeSendRequest:FireServer(name) только открывает окно локально. Сервер
-	-- создаёт трейд лишь когда второй игрок согласится, и до этого TradeState
-	-- молчит, а TradeAddItem/TradeSetCurrency возвращают false. Поэтому "окно
-	-- открылось" != "трейд есть": ждём именно состояние с сервера.
-
-	-- Внутренние тайминги. Это не настройки: они нужны только чтобы не спамить
-	-- сервер запросами и не висеть вечно в мёртвом окне.
-	local HUNT_WAIT = 30 -- сколько жить запросу: человек должен успеть нажать Accept
-	local HUNT_EMPTY = 12 -- терпеть пустую вторую сторону
-	local HUNT_BAD = 10 -- терпеть невыгодную вторую сторону
-	local HUNT_GAP = 1.2 -- пауза между запросами
-	local HUNT_REPEAT = 20 -- одному и тому же не чаще, чем раз в 20 с
-
-	local Hunt = {
-		state = "idle", -- idle | requesting | open | done
-		target = nil,
-		stateAt = 0,
-		reqAt = 0,
-		reqCount = 0,
-		offered = false,
-		emptySince = 0,
-		badSince = 0,
-		lastErr = "",
-		waitLeft = 0,
-		tried = {}, -- name -> os.time(), чтобы не долбить одного и того же
-	}
-
-	-- Игроки, с которыми игра РАЗРЕШАЕТ трейд прямо сейчас. Список строит сам
-	-- клиент: Main/Main/TradeRequests/RequestsFrame/List/ScrollingFrame/<Name>/
-	-- PlayerFrame/PossibleButtons/EnabledOptions/Trade. Стучаться к тем, кого тут
-	-- нет, бессмысленно — сервер такой запрос просто не создаёт (окно-заглушка
-	-- открывается локально, TradeState молчит, TradeSetCurrency возвращает false).
-	local function tradeRows()
-		local out = {}
-		local g = pg()
-		if not g then
-			return out
-		end
-		local main = g:FindFirstChild("Main")
-		local inner = main and main:FindFirstChild("Main")
-		local req = inner and inner:FindFirstChild("TradeRequests")
-		local frame = req and req:FindFirstChild("RequestsFrame")
-		local list = frame and frame:FindFirstChild("List")
-		local sc = list and list:FindFirstChild("ScrollingFrame")
-		if not sc then
-			return out
-		end
-		for _, c in ipairs(sc:GetChildren()) do
-			if c:IsA("Frame") and c.Name ~= "PlayerHolder" and c:FindFirstChild("PlayerFrame") then
-				local pb = c.PlayerFrame:FindFirstChild("PossibleButtons")
-				local en = pb and pb:FindFirstChild("EnabledOptions")
-				if en and en:FindFirstChild("Trade") then
-					out[#out + 1] = c.Name
-				end
-			end
-		end
-		return out
-	end
-
-	local function playerNames()
-		local rows = tradeRows()
-		if #rows > 0 then
-			return rows
-		end
-		local list = {}
-		for _, p in ipairs(Players:GetPlayers()) do
-			if p ~= LP then
-				list[#list + 1] = p.Name
-			end
-		end
-		return list
-	end
-
-	-- следующий, кому можно стучаться. Запросы идут без остановки, но одного и
-	-- того же игрока не долбим чаще HUNT_REPEAT: иначе сервер режет по рейту, а
-	-- человек просто жмёт "отклонить". Возвращает имя и, если никого нет, сколько
-	-- секунд ждать до ближайшего.
-	local function nextTarget()
-		local now = os.time()
-		local best, bestAt = nil, math.huge
-		for _, name in ipairs(playerNames()) do
-			local at = Hunt.tried[name]
-			if not at then
-				return name, 0
-			end
-			if at < bestAt then
-				best, bestAt = name, at
-			end
-		end
-		if not best then
-			return nil, 0 -- в сервере больше никого
-		end
-		local left = HUNT_REPEAT - (now - bestAt)
-		if left > 0 then
-			return nil, left
-		end
-		return best, 0
-	end
-
-	-- карточки моего инвентаря внутри окна трейда, от дешёвых к дорогим
-	local function giveCandidates(tm)
-		local list = tm and tm.Parent and tm.Parent:FindFirstChild("InventoryFrame")
-		local sc = list and P(list, "List/ScrollingFrame")
-		local out = {}
-		if not sc then
-			return out
-		end
-		for _, c in ipairs(sc:GetChildren()) do
-			if c:IsA("Frame") and c.Name ~= "TroopFrame" and c:FindFirstChild("TroopsFrame") then
-				local rec = resolveRecord(c)
-				out[#out + 1] = { card = c, v = (rec and rec.v) or 0, known = rec ~= nil }
-			end
-		end
-		table.sort(out, function(a, b)
-			return a.v < b.v
-		end)
-		return out
-	end
-
-	-- положить карточку в свою половину. Сначала кнопкой (ровно то, что делает
-	-- человек), потом ремоутом, если кнопки нет
-	local function addToOffer(card)
-		local tf = card:FindFirstChild("TroopsFrame")
-		local btn = tf and tf:FindFirstChild("InteractiveButton")
-		if btn then
-			local okc, conns = pcall(getconnections, btn.Activated)
-			if okc and type(conns) == "table" and #conns > 0 then
-				for _, c in ipairs(conns) do
-					pcall(function()
-						c:Fire()
-					end)
-					task.wait(0.12)
-				end
-				return true, "button"
-			end
-		end
-		local RF = NET and NET:FindFirstChild("RemoteFunction")
-		local f = RF and RF:FindFirstChild("TradeAddItem")
-		if f then
-			local okc, res = pcall(function()
-				return f:InvokeServer(card.Name)
-			end)
-			if okc and res then
-				return true, "remote"
-			end
-			return false, "remote false"
-		end
-		return false, "no path"
-	end
-
-	-- Items приходит и массивом, и словарём по uuid: #table на словаре даёт 0,
-	-- поэтому считаем через pairs
-	local function tableCount(t)
-		if type(t) ~= "table" then
-			return 0
-		end
-		local n = 0
-		for _ in pairs(t) do
-			n = n + 1
-		end
-		return n
-	end
-
-	local function countItems(sc)
-		local n = 0
-		if not sc then
-			return 0
-		end
-		for _, c in ipairs(sc:GetChildren()) do
-			if c:IsA("Frame") and c.Name ~= "TroopFrame" and c:FindFirstChild("TroopsFrame") then
-				n = n + 1
-			end
-		end
-		return n
-	end
-
-	-- закрыть окно и перейти к следующему
-	local function abandonTrade(tm, why)
-		local acc, dec = tradeButtons(tm)
-		Hunt.lastErr = why
-		if dec then
-			pressButton(dec)
-		end
-		Hunt.state = "done"
-		Hunt.stateAt = os.clock()
-		Hunt.offered = false
-		Hunt.emptySince = 0
-		Hunt.target = nil
-	end
-
-	local function huntTick()
-		if not CFG.auto then
-			Hunt.state = "idle"
-			return
-		end
-		if DB.count == 0 or DB.at == 0 then
-			Hunt.state = "no prices"
-			return
-		end
-
-		local tm = tradeMenu()
-		local open = tm ~= nil and isShown(tm)
-		local st = Auto.state
-
-		-- трейд реально есть на сервере?
-		local live = open and st ~= nil and not st.Cancelled
-			and (st.State == "OPEN" or st.State == "CONFIRM" or st.State == "PROCESSING")
-
-		if live then
-			if Hunt.state ~= "open" then
-				Hunt.state = "open"
-				Hunt.stateAt = os.clock()
-				Hunt.offered = false
-				Hunt.emptySince = 0
-				Hunt.badSince = 0
-			end
-			return
-		end
-
-		-- окно открыто, но сервер молчит: запрос не приняли
-		if open and not live then
-			local since = os.clock() - Hunt.stateAt
-			if Hunt.state == "requesting" and since > HUNT_WAIT then
-				abandonTrade(tm, "no server trade")
-				return
-			end
-			-- мёртвое окно (сервер уже отменил, а панель висит): добиваем ещё раз,
-			-- иначе следующий запрос никогда не уйдёт
-			if Hunt.state ~= "requesting" and since > HUNT_WAIT then
-				abandonTrade(tm, "stale window")
-			end
-			return
-		end
-
-		-- окно закрыто (или вообще не открылось), но запрос уже улетел. Держим его
-		-- HUNT_WAIT: иначе следующий уйдёт через секунду, а человек физически не
-		-- успевает заметить приглашение и нажать Accept.
-		if Hunt.state == "requesting" then
-			if (os.clock() - Hunt.stateAt) < HUNT_WAIT then
-				return
-			end
-			Hunt.state = "done"
-			Hunt.target = nil
-		end
-
-		if (os.clock() - Hunt.reqAt) < HUNT_GAP then
-			return
-		end
-
-		local name, wait = nextTarget()
-		if not name then
-			-- либо в сервере никого, либо все получили запрос только что
-			if wait > 0 then
-				Hunt.state = "waiting"
-				Hunt.waitLeft = math.floor(wait)
-			else
-				Hunt.state = "alone"
-				Hunt.waitLeft = 0
-			end
-			return
-		end
-
-		local re = tradeRemote("TradeSendRequest")
-		if not re then
-			Hunt.state = "no remote"
-			return
-		end
-		Hunt.tried[name] = os.time()
-		Hunt.target = name
-		Hunt.state = "requesting"
-		Hunt.stateAt = os.clock()
-		Hunt.reqAt = os.clock()
-		Hunt.reqCount = Hunt.reqCount + 1
-		Hunt.waitLeft = 0
-		pcall(function()
-			re:FireServer(name)
-		end)
-	end
-
-	-- положить свою половину: один раз на трейд
-	-- положить свою половину: по умолчанию ВСЁ, что есть с известной ценой.
-	-- Игра сама упрётся в лимит слотов оффера — добавляем, пока растёт счётчик,
-	-- и на первом же отказе останавливаемся.
-	local function offerOnce(tm, st)
-		if Hunt.offered or not tm then
-			return
-		end
-
-		local me = sideOf(st, LP.Name)
-		local mine = me and me.Items or {}
-		if #mine > 0 then
-			return -- уже что-то стоит, не дублируем
-		end
-
-		local cands = giveCandidates(tm)
-		local sc = offerItems(tm, "YourItemsOffer")
-		local spent, put = 0, 0
-		local slots = countItems(sc)
-
-		-- кладём ВСЁ, что есть с известной ценой: лишнее потом срежет trimToTarget,
-		-- когда вторая сторона что-то положит. Игра сама упрётся в лимит слотов.
-		for _, e in ipairs(cands) do
-			-- юнит вне прайс-листа не отдаём: его цена неизвестна, и мой итог
-			-- посчитается меньше, чем я реально отдаю
-			if e.known then
-				local ok, how = addToOffer(e.card)
-				task.wait(0.1)
-				local now = countItems(sc)
-				if now > slots then
-					slots = now
-					spent = spent + e.v
-					put = put + 1
-				else
-					Hunt.lastErr = ok and "offer full" or ("add failed: " .. tostring(how))
-					break
-				end
-			end
-		end
-
-		-- если положить ничего не вышло, offered остаётся false и следующий тик
-		-- попробует снова: иначе трейд навсегда останется пустым с моей стороны
-		if put == 0 and (CFG.huntGems or 0) <= 0 then
-			Hunt.lastErr = #cands == 0 and "no units in inventory" or "no priced units to offer"
-			return
-		end
-		Hunt.offered = true
-
-		local gems = CFG.huntGems or 0
-		if gems > 0 then
-			local RF = NET and NET:FindFirstChild("RemoteFunction")
-			local f = RF and RF:FindFirstChild("TradeSetCurrency")
-			if f then
-				pcall(function()
-					f:InvokeServer(math.floor(gems))
-				end)
-			end
-		end
-
-		Hunt.putValue = spent
-	end
-
-	local function myOfferCards(tm)
-		local sc = offerItems(tm, "YourItemsOffer")
-		local out = {}
-		if not sc then
-			return out
-		end
-		for _, c in ipairs(sc:GetChildren()) do
-			if c:IsA("Frame") and c.Name ~= "TroopFrame" and c:FindFirstChild("TroopsFrame") then
-				local rec = resolveRecord(c)
-				out[#out + 1] = { card = c, v = (rec and rec.v) or 0 }
-			end
-		end
-		return out
-	end
-
-	-- убрать юнит из своей половины. Сначала ремоут, потом та же кнопка-переключатель;
-	-- результат проверяем по счётчику, а не по ответу вызова
-	local function removeFromOffer(tm, card)
-		local sc = offerItems(tm, "YourItemsOffer")
-		local before = countItems(sc)
-		local RF = NET and NET:FindFirstChild("RemoteFunction")
-		local f = RF and RF:FindFirstChild("TradeRemoveItem")
-		if f then
-			pcall(function()
-				f:InvokeServer(card.Name)
-			end)
-			task.wait(0.2)
-			if countItems(sc) < before then
-				return true, "remote"
-			end
-		end
-		local tf = card:FindFirstChild("TroopsFrame")
-		local btn = tf and tf:FindFirstChild("InteractiveButton")
-		if btn then
-			local okc, conns = pcall(getconnections, btn.Activated)
-			if okc and type(conns) == "table" then
-				for _, c in ipairs(conns) do
-					pcall(function()
-						c:Fire()
-					end)
-					task.wait(0.12)
-				end
-				task.wait(0.2)
-				if countItems(sc) < before then
-					return true, "button"
-				end
-			end
-		end
-		return false, "failed"
-	end
-
-	-- сколько максимум я имею права отдать при текущем оффере партнёра.
-	-- Выводится из того же порога, по которому принимается решение.
-	local function valueCap(theirV, cfg)
-		local mode = cfg.mode or "pct"
-		-- Крошечный запас. Ровно на границе float может дать 4.9999999% вместо
-		-- 5%, решение уйдёт в отказ, и бот срежет лишний юнит. Запас уводит нас
-		-- на волосок внутрь выгодной зоны.
-		local eps = math.abs(theirV) * 1e-9 + 1e-9
-		if mode == "pct" then
-			local mult = 1 + (cfg.minPercent or 0) / 100
-			if mult <= 0.01 then
-				return 0
-			end
-			return math.max(0, theirV / mult - eps)
-		elseif mode == "val" or mode == "both" then
-			return math.max(0, theirV - (cfg.minValue or 0) - eps)
-		end
-		return nil -- режим гемов: Value меня не ограничивает
-	end
-
-	-- Снимаем с себя, пока не выйдем в плюс. Берём самый дорогой юнит, снятие
-	-- которого не проваливает нас ниже цели (чтобы не отрезать лишнего), а если
-	-- такого нет — самый дешёвый.
-	local function trimToTarget(tm, cap)
-		local sc = offerItems(tm, "YourItemsOffer")
-		local changed = false
-		for _ = 1, 30 do
-			local yv = select(1, sideSum(sc))
-			if yv <= cap then
-				break
-			end
-			local cards = myOfferCards(tm)
-			if #cards == 0 then
-				break
-			end
-			local excess = yv - cap
-			local pick
-			for _, e in ipairs(cards) do
-				if e.v <= excess and (not pick or e.v > pick.v) then
-					pick = e
-				end
-			end
-			if not pick then
-				for _, e in ipairs(cards) do
-					if not pick or e.v < pick.v then
-						pick = e
-					end
-				end
-			end
-			if not pick then
-				break
-			end
-			local ok, how = removeFromOffer(tm, pick.card)
-			if not ok then
-				Hunt.lastErr = "remove failed: " .. tostring(how)
-				break
-			end
-			changed = true
-		end
-		Hunt.putValue = select(1, sideSum(sc))
-		return changed
-	end
-
-	local function autoTick()
-		if not CFG.auto and not CFG.auto then
-			Auto.decision = "off"
-			Auto.msg = ""
-			Auto.accepted = false
-			return
-		end
-
-		local tm = tradeMenu()
-		if not tm or not isShown(tm) then
-			Auto.decision = "no trade"
-			Auto.msg = ""
-			Auto.accepted = false
-			Auto.state = nil
-			return
-		end
-
-		local st = Auto.state
-		if not st then
-			Auto.decision = "waiting"
-			Auto.msg = "no state"
-			return
-		end
-		if st.Cancelled then
-			Auto.decision = "cancelled"
-			Auto.msg = ""
-			return
-		end
-
-		local me, them = sideOf(st, LP.Name)
-		if not me then
-			Auto.decision = "?"
-			Auto.msg = "side not found"
-			return
-		end
-
-		-- Цены — основа решения. С пустым прайсом любая оферта выглядит выгодной,
-		-- поэтому без загруженного списка не торгуем вообще.
-		if DB.count == 0 or DB.at == 0 then
-			Auto.decision = "no prices"
-			Auto.msg = "price list not loaded"
-			return
-		end
-
-		local yv, yg, yn, yt, yunk = sideSum(offerItems(tm, "YourItemsOffer"))
-		local tv, tg, tn, tt, tunk = sideSum(offerItems(tm, "PlayerItemsOffer"))
-
-		-- гемы берём из состояния: текстбокс можно не заметить, сервер знает точно
-		local ygems = tonumber(me.CurrencyToGive) or gemOf(gemBox(tm, "YourGems"))
-		local tgems = tonumber(them and them.CurrencyToGive) or gemOf(gemBox(tm, "PlayerGems"))
-
-		-- Курса гема не существует (сайт держит "Gems" пустой записью), поэтому
-		-- никаких пересчётов: Value считается только по юнитам, гемы — отдельным
-		-- числом. Плюс всегда "получил минус отдал", и проверка всегда ">=", так
-		-- что больший плюс физически не может быть отвергнут.
-		local yourV, theirV = yv, tv
-		local diffV = theirV - yourV
-		local diffG = tgems - ygems
-
-		local good, _dv, _dg, pct, why = evaluate(yourV, theirV, ygems, tgems)
-
-		-- Сверка: сервер и окно обязаны говорить одно и то же. Если расходятся,
-		-- значит окно показывает не то, что реально в трейде (так уже было:
-		-- карточки есть, а на сервере Items пустой). Верить нельзя — ждём.
-		local guiY = countItems(offerItems(tm, "YourItemsOffer"))
-		local guiT = countItems(offerItems(tm, "PlayerItemsOffer"))
-		local stY = tableCount(me.Items)
-		local stT = tableCount(them and them.Items)
-		Auto.guiY, Auto.guiT, Auto.stY, Auto.stT = guiY, guiT, stY, stT
-		if CFG.verifyStrict and (guiY ~= stY or guiT ~= stT) then
-			Auto.decision = "desync"
-			Auto.msg = string.format("gui %d/%d vs state %d/%d", guiY, guiT, stY, stT)
-			return
-		end
-
-		Auto.diffV, Auto.diffG, Auto.pct = diffV, diffG, pct
-		Auto.diff = diffV
-		Auto.yourV, Auto.theirV = yourV, theirV
-		Auto.ygems, Auto.tgems = ygems, tgems
-		Auto.yunk, Auto.tunk = yunk, tunk
-		Auto.phase = st.State
-
-		local acc, dec = tradeButtons(tm)
-		Auto.hasAccept, Auto.hasDecline = acc ~= nil, dec ~= nil
-
-		-- залочено или сохраняется — не трогаем вообще ничего
-		if st.Locked or st.State == "PROCESSING" then
-			Auto.decision = "locked"
-			Auto.msg = tostring(st.State)
-			return
-		end
-
-		-- охота: один раз кладём свою половину, дальше ждём вторую сторону
-		if CFG.auto and st.State == "OPEN" then
-			offerOnce(tm, st)
-		end
-
-		-- пустая оферта: жать нечего, сервер всё равно ответит EMPTY_TRADE
-		if yt == 0 and tt == 0 and ygems == 0 and tgems == 0 then
-			Auto.decision = "empty"
-			Auto.msg = ""
-			return
-		end
-
-		-- охота всегда блокирует юниты вне прайс-листа: их цена не проверена
-		if good and (CFG.strictUnknown or CFG.auto) and (yunk > 0 or tunk > 0) then
-			good = false
-			why = why .. " (unknown units)"
-		end
-
-		-- Таймауты охоты: держать вечно открытый трейд нельзя, он блокирует
-		-- следующие запросы. Пусто на той стороне -> отклоняем. Есть вещи, но
-		-- плюса нет -> тоже отклоняем, но даём больше времени.
-		if CFG.auto and st.State == "OPEN" then
-			local theirsEmpty = (tt == 0 and tgems == 0)
-			-- они что-то дали, но мне всё ещё невыгодно: отрезаем от себя, пока
-			-- не выйдем в порог. Один шаг за тик, чтобы суммы не были устаревшими.
-			if not theirsEmpty and not good then
-				local cap = valueCap(tv, CFG)
-				if cap and trimToTarget(tm, cap) then
-					return
-				end
-			end
-			if theirsEmpty then
-				if Hunt.emptySince == 0 then
-					Hunt.emptySince = os.clock()
-				end
-				if (os.clock() - Hunt.emptySince) > HUNT_EMPTY then
-					Auto.decision = "decline"
-					Auto.msg = "empty " .. tostring(math.floor(HUNT_EMPTY)) .. "s"
-					abandonTrade(tm, "empty timeout")
-					return
-				end
-			elseif not good then
-				Hunt.emptySince = 0
-				if Hunt.badSince == 0 then
-					Hunt.badSince = os.clock()
-				end
-				if (os.clock() - Hunt.badSince) > HUNT_BAD then
-					Auto.decision = "decline"
-					Auto.msg = "no profit " .. tostring(math.floor(HUNT_BAD)) .. "s"
-					abandonTrade(tm, "bad timeout")
-					return
-				end
-			else
-				Hunt.emptySince = 0
-				Hunt.badSince = 0
-			end
-		end
-
-		if st.State == "OPEN" then
-			if not good then
-				Auto.decision = "decline"
-				Auto.msg = why
-				-- оферта просела уже после нажатия: снимаем готовность
-				if me.Accepted and CFG.autoDecline and dec and not CFG.dryRun then
-					pressButton(dec)
-					Auto.acts = Auto.acts + 1
-				end
-				Auto.accepted = false
-				return
-			end
-
-			Auto.decision = "accept"
-			Auto.msg = why
-
-			if me.Accepted then
-				Auto.accepted = true
-				Auto.msg = Auto.msg .. " (ready)"
-				return
-			end
-			if btnLabel(acc) ~= "Accept" then
-				Auto.msg = Auto.msg .. " btn=" .. btnLabel(acc)
-				return
-			end
-			if CFG.dryRun then
-				Auto.msg = Auto.msg .. " (dry)"
-				return
-			end
-			pressButton(acc)
-			Auto.acts = Auto.acts + 1
-			Auto.accepted = true
-			return
-		end
-
-		if st.State == "CONFIRM" then
-			-- Финальная сверка. Оферта залочена, но подтверждать вслепую нельзя:
-			-- если плюс не сходится — отказываемся, а не жмём Confirm.
-			if not good then
-				Auto.decision = "decline"
-				Auto.msg = "final check: " .. why
-				if dec and not CFG.dryRun then
-					pressButton(dec)
-					Auto.acts = Auto.acts + 1
-				end
-				return
-			end
-			Auto.decision = "confirm"
-			Auto.msg = "offer locked, " .. why
-			if me.Confirmed then
-				Auto.msg = "waiting for them"
-				return
-			end
-			if btnLabel(acc) ~= "Confirm" then
-				Auto.msg = Auto.msg .. " btn=" .. btnLabel(acc)
-				return
-			end
-			if CFG.dryRun then
-				Auto.msg = Auto.msg .. " (dry)"
-				return
-			end
-			pressButton(acc)
-			Auto.acts = Auto.acts + 1
-			return
-		end
-
-		Auto.decision = "phase"
-		Auto.msg = tostring(st.State)
-	end
 
 	-- ---------------------------------------------------------------- refresh
 
@@ -13761,18 +12046,6 @@ _1llIII1lll.HubReady = os.clock()
 		if Settings.ValueCalc == false then
 			CFG.calc = false
 		end
-		-- авто-трейдер: по умолчанию выключен и всегда сначала вхолостую
-		CFG.auto = Settings.AutoTrader == true
-		CFG.dryRun = Settings.AutoLive ~= true
-		CFG.mode = tostring(Settings.AutoMode or "pct")
-		CFG.minPercent = tonumber(Settings.AutoMinPercent) or 0
-		CFG.minValue = tonumber(Settings.AutoMinValue) or 0
-		CFG.minGems = tonumber(Settings.AutoMinGems) or 0
-		CFG.autoDecline = Settings.AutoDecline == true
-		CFG.strictUnknown = Settings.AutoStrictUnknown == true
-		CFG.verifyStrict = Settings.VerifyStrict ~= false
-		-- охота идёт вместе с auto: отдельного выключателя и настроек нет
-		CFG.huntGems = math.max(0, tonumber(Settings.AutoGiveGems) or 0)
 	end
 	refresh(true)
 
@@ -13797,15 +12070,6 @@ _1llIII1lll.HubReady = os.clock()
 	end)
 
 	-- авто-трейдер тикает чаще плашек: партнёр меняет оферту быстро
-	task.spawn(function()
-		while not CFG.dead do
-			task.wait(0.35)
-			if not CFG.dead and CFG.auto then
-				pcall(huntTick)
-				pcall(autoTick)
-			end
-		end
-	end)
 
 
 		-- строка состояния для вкладки Values
@@ -13826,29 +12090,6 @@ _1llIII1lll.HubReady = os.clock()
 						w.ValuesState:SetDesc(statusLine())
 					end)
 				end
-				if w and w.HuntState then
-					pcall(function()
-						local h = Hunt
-						local bits
-						if not CFG.auto then
-							bits = { "off" }
-						else
-							bits = { tostring(h.state) }
-							if h.target then
-								bits[#bits + 1] = "target " .. tostring(h.target)
-							end
-							bits[#bits + 1] = "sent " .. tostring(h.reqCount)
-							bits[#bits + 1] = "gave " .. tostring(math.floor(h.putValue or 0)) .. "V"
-							if (h.waitLeft or 0) > 0 then
-								bits[#bits + 1] = "next in " .. tostring(h.waitLeft) .. "s"
-							end
-							if h.lastErr ~= "" then
-								bits[#bits + 1] = h.lastErr
-							end
-						end
-						w.HuntState:SetDesc(table.concat(bits, "  |  "))
-					end)
-				end
 				if w and w.ValuesLookup then
 					pcall(function()
 						local tm = tradeMenu()
@@ -13862,16 +12103,6 @@ _1llIII1lll.HubReady = os.clock()
 							)
 						else
 							desc = "Inventory/trade cards priced: " .. tostring(DB.lastBadges or 0)
-						end
-						if CFG.auto then
-							desc = desc .. string.format(
-								"\nAuto %s: %s  |  mode %s, V %s, G %s",
-								tostring(Auto.decision),
-								tostring(Auto.msg),
-								tostring(CFG.mode),
-								sgn(math.floor(Auto.diffV or 0)),
-								sgn(math.floor(Auto.diffG or 0))
-							)
 						end
 						w.ValuesLookup:SetDesc(desc)
 					end)
@@ -13894,15 +12125,6 @@ _1llIII1lll.HubReady = os.clock()
 		buildCalc = buildCalc,
 		updateCalc = updateCalc,
 		isShown = isShown,
-		autoTick = autoTick,
-		evaluate = evaluate,
-		hunt = Hunt,
-		huntTick = huntTick,
-		valueCap = valueCap,
-		tableCount = tableCount,
-		trimToTarget = trimToTarget,
-		offerOnce = offerOnce,
-		auto = Auto,
 		offerItems = offerItems,
 		gemBox = gemBox,
 		pressButton = pressButton,
